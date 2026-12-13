@@ -1,0 +1,440 @@
+# Features Specification
+
+**Project:** RecipeHub  
+**Companion docs:** [SRS.md](SRS.md) · [SCHEMA.md](SCHEMA.md) · [DESIGN.md](DESIGN.md) · [ROADMAP.md](ROADMAP.md)
+
+> **UI contract:** every screen/component built for these features must follow **[DESIGN.md](DESIGN.md)** (Harvest & Sage palette, Playfair/DM Sans, component library, design QA checklist).
+
+This document lists every feature with: **user story → API endpoints → acceptance criteria → build phase**.  
+API base path: `/api/v1`. Auth header: `Authorization: Bearer <accessToken>` (except where marked public).
+
+**Phase legend:** P1 scaffold · P2 auth · P3 recipes · P4 search · P5 social · P6 planner+grocery · P7 polish · P8 optional/advanced
+
+---
+
+## Feature Map
+
+| Group | Features | Phase |
+|---|---|---|
+| A. Auth & Profiles | A1 Register, A2 Login, A3 Refresh, A4 Logout, A5 Profile view/edit, A6 Avatar, A7 Follow/Unfollow | P2 |
+| B. Recipe Management | B1 Create, B2 Edit, B3 Delete, B4 List, B5 Detail, B6 Visibility, B7 My recipes | P3 |
+| C. Smart Search | C1 Ingredient matching, C2 Match score + missing list, C3 Filters, C4 Text search, C5 Ingredient catalog | P4 |
+| D. Social | D1 Like, D2 Comment, D3 Rating, D4 Favorite, D5 Follow feed, D6 I-Tried, D7 Share link, D8 Report | P5 |
+| E. Meal Planner | E1 Week plan CRUD, E2 Add/replace meal, E3 Complete, E4 History | P6 |
+| F. Grocery List | F1 Generate, F2 Aggregate + unit merge, F3 Check-off, F4 Manual items | P6 |
+| G. Platform | G1 Pagination, G2 Error envelope, G3 Seed data, G4 Swagger, G5 Rate limiting | P1/P7 |
+| H. Advanced (optional) | H1 AI generator, H2 Image recognition, H3 Nutrition, H4 Cooking mode, H5 Multilingual | P8 |
+
+---
+
+## Group A — Authentication & Profiles *(Phase 2)*
+
+### A1 · Register
+
+**User story:** *As a visitor, I want to create an account with email and password so that I can save and share recipes.*
+
+| | |
+|---|---|
+| Endpoint | `POST /api/v1/auth/register` |
+| Body | `{ name, username, email, password }` |
+| Returns | `201` → `{ user: PublicUser }` (tokens set automatically: access in body, refresh in httpOnly cookie) |
+| Validation | name 2–50 chars; username 3–30 `a-z0-9_` unique; email unique; password ≥ 8 chars, ≥1 letter, ≥1 number |
+| Errors | `409` email/username already exists · `422` validation failed |
+
+**Acceptance criteria:**
+- [ ] New user persisted with bcrypt-hashed password (never plaintext in DB or logs)
+- [ ] Duplicate email/username rejected with 409
+- [ ] Response never contains `passwordHash`
+- [ ] On success user is logged in (cookies + token issued)
+
+### A2 · Login
+
+| | |
+|---|---|
+| Endpoint | `POST /api/v1/auth/login` |
+| Body | `{ emailOrUsername, password }` |
+| Returns | `200` → `{ accessToken, user }` + refresh cookie |
+| Errors | `401` invalid credentials (same message for unknown user / wrong password) |
+
+**Acceptance criteria:**
+- [ ] Works with either email or username
+- [ ] Wrong password → 401, no token issued
+- [ ] Access token TTL = 15 min
+
+### A3 · Refresh session
+
+| | |
+|---|---|
+| Endpoint | `POST /api/v1/auth/refresh` |
+| Body | none (reads refresh cookie) |
+| Returns | `200` → `{ accessToken }` + rotated refresh cookie |
+
+**Acceptance criteria:**
+- [ ] Returns new access token while refresh cookie valid (7 days)
+- [ ] Refresh token rotated on every use; old token invalidated
+- [ ] Missing/expired/revoked cookie → `401`
+
+### A4 · Logout
+
+| | |
+|---|---|
+| Endpoint | `POST /api/v1/auth/logout` |
+| Returns | `204`, clears refresh cookie, revokes token server-side |
+
+**Acceptance criteria:**
+- [ ] Same refresh token cannot be reused after logout
+
+### A5 · Profile view / edit
+
+| | |
+|---|---|
+| Endpoint | `GET /api/v1/users/:username` (public) · `PATCH /api/v1/users/me` (auth) |
+| Body (PATCH) | `{ name?, bio?, interests?: string[] }` |
+| Returns | Public profile: name, username, bio, avatar, interests, followersCount, followingCount, recipesCount |
+
+**Acceptance criteria:**
+- [ ] Public profile never exposes email unless it's the owner
+- [ ] Username change validated for uniqueness (optional feature — can lock username)
+
+### A6 · Avatar upload
+
+| | |
+|---|---|
+| Endpoint | `POST /api/v1/users/me/avatar` |
+| Body | `multipart/form-data` with `file` (≤ 5 MB, jpeg/png/webp) |
+| Returns | `{ avatarUrl }` (Cloudinary URL) |
+
+**Acceptance criteria:**
+- [ ] Old avatar replaced (Cloudinary public_id reused/overwritten or folder cleaned)
+- [ ] Invalid file type/size → `400` with clear message
+
+### A7 · Follow / Unfollow
+
+| | |
+|---|---|
+| Endpoint | `POST /api/v1/users/:id/follow` · `DELETE /api/v1/users/:id/follow` |
+| Returns | `200` → `{ following: true/false, followersCount }` |
+
+**Acceptance criteria:**
+- [ ] Cannot follow yourself → `400`
+- [ ] Double-follow is idempotent (no duplicate rows; second call returns existing state)
+- [ ] Unfollow decrements count
+- [ ] Composite PK `(followerId, followingId)` guarantees uniqueness
+
+---
+
+## Group B — Recipe Management *(Phase 3)*
+
+### B1 · Create recipe
+
+| | |
+|---|---|
+| Endpoint | `POST /api/v1/recipes` |
+| Body | `{ title, description, prepTimeMin, cookTimeMin, servings, cuisine, category, visibility, coverImage?, ingredients: [{ ingredientId?, name?, quantity, unit, isOptional }], instructions: [{ text, image? }] }` |
+| Returns | `201` → Recipe (detail shape) |
+| Validation | title 3–120; prep/cook 0–1440; servings 1–50; ≥ 1 ingredient; ≥ 1 instruction; ingredient quantity > 0 |
+
+**Acceptance criteria:**
+- [ ] Recipe created in a **transaction** (recipe + ingredients + instructions together)
+- [ ] Unknown free-text ingredient creates/links catalog entry with normalized name (or stores free-text — decided in SCHEMA)
+- [ ] `slug` auto-generated from title + uniqueness suffix
+- [ ] Only authenticated users can create
+
+### B2 · Edit recipe
+
+| | |
+|---|---|
+| Endpoint | `PATCH /api/v1/recipes/:id` |
+| Auth | Owner only (403 otherwise) |
+| Returns | Updated recipe |
+
+**Acceptance criteria:**
+- [ ] Non-owner receives `403`
+- [ ] Ingredients/instructions replaced atomically when provided (delete+recreate within transaction, or diff update)
+- [ ] `updatedAt` bumped
+
+### B3 · Delete recipe
+
+| | |
+|---|---|
+| Endpoint | `DELETE /api/v1/recipes/:id` |
+| Returns | `204` |
+
+**Acceptance criteria:**
+- [ ] Soft delete (`deletedAt` set) — excluded from all lists/search/detail
+- [ ] Owner only; comments/likes remain in DB (orphaned, acceptable in v1)
+
+### B4 · List recipes
+
+| | |
+|---|---|
+| Endpoint | `GET /api/v1/recipes?page=1&limit=20&sort=newest|popular|rating` |
+| Returns | `{ items: RecipeSummary[], meta: { page, limit, total, totalPages } }` |
+
+**Acceptance criteria:**
+- [ ] Only `PUBLIC`, non-deleted recipes
+- [ ] Default sort `newest`; `popular` = like count; `rating` = weighted average
+- [ ] Invalid page → clamped or `400`
+
+### B5 · Recipe detail
+
+| | |
+|---|---|
+| Endpoint | `GET /api/v1/recipes/:slug` (public) or `/:id` |
+| Returns | Full recipe: author, ingredients (with names), instructions, rating summary, counts (likes, comments, favorites), `viewerHasLiked` etc. when authenticated |
+
+**Acceptance criteria:**
+- [ ] Private recipe → `404` for non-owner (not 403, to avoid existence leak — document choice)
+- [ ] Includes `match` block when requested via search context (P4)
+
+### B6 · Visibility (public/private)
+
+- Toggle via `PATCH /api/v1/recipes/:id { visibility }`.
+- **Acceptance:** private recipes excluded from lists, search, feeds, and other users' detail views; owner sees a "Private" badge.
+
+### B7 · My recipes
+
+| | |
+|---|---|
+| Endpoint | `GET /api/v1/users/me/recipes?includePrivate=true` |
+| **Acceptance:** owner sees own public + private; pagination works; delete/edit affordances present. |
+
+---
+
+## Group C — Smart Ingredient Search ★ *(Phase 4)*
+
+### C1 · "What's in My Kitchen?" search
+
+| | |
+|---|---|
+| Endpoint | `POST /api/v1/search/ingredients` |
+| Body | `{ ingredients: string[] (catalog ids or names), filters?: { maxTotalTime?, veg?, cuisine?, category? }, page?, limit? }` |
+| Alternative | `GET /api/v1/search?q=...` for text-only search |
+| Returns | `{ items: [ { recipe: RecipeSummary, match: { matched, total, percent, missing: string[], matchedNames: string[] } } ], meta }` |
+
+**Matching algorithm (v1):**
+
+```
+For each recipe:
+  required = recipe.ingredients where isStaple = false
+  matched  = required ∩ userIngredients   (via ingredientId, after alias normalization)
+  percent  = round( matched.count / required.count × 100 )
+Sort by: percent DESC, weightedRating DESC, createdAt DESC
+Filter:  percent > 0   (unless user explicitly allows zero-match, off by default)
+```
+
+- **Staples** (salt, water, oil, sugar, common spice blends) flagged in catalog so they never distort scoring.
+- Alias resolution: typed "aloo" → `ingredient:potato`.
+
+**Acceptance criteria:**
+- [ ] 4/4 ingredients → 100%, 3/4 → 75%, missing list correct
+- [ ] Recipes needing only staples excluded from denominator
+- [ ] Alias input ("aloo", "potatoes") resolves to same catalog id as "potato"
+- [ ] Zero-match recipes omitted by default
+- [ ] p95 response < 500 ms on seed dataset
+
+### C2 · Match display
+
+Each result card shows: `4/5 ingredients · 80%`, missing chips (`needs: paneer, cream`), time, veg badge, rating.  
+**Acceptance:** missing list always matches server computation (client never recomputes).
+
+### C3 · Filters
+
+`maxTotalTime` (prep+cook), `veg` (true/false), `cuisine`, `category` — combinable with ingredient search and text search.  
+**Acceptance:** filters compose with AND logic; removing a filter widens results.
+
+### C4 · Text search
+
+| | |
+|---|---|
+| Endpoint | `GET /api/v1/search?q=pulao` |
+| Implementation | PostgreSQL full-text (`tsvector` on title+description) + `pg_trgm` similarity fallback |
+
+**Acceptance:** typo "pulav" still finds "Veg Pulao" via trigram; results ranked by ts_rank.
+
+### C5 · Ingredient catalog
+
+| | |
+|---|---|
+| Endpoint | `GET /api/v1/ingredients?q=...` (typeahead) |
+| Returns | `[{ id, name, isVeg, category }]` capped at 20 |
+
+**Acceptance:** typeahead returns < 100 ms; supports substring + alias matches; seed ships ≥ 150 ingredients with aliases.
+
+---
+
+## Group D — Social Community *(Phase 5)*
+
+### D1 · Like / Unlike
+
+| | |
+|---|---|
+| Endpoint | `POST /api/v1/recipes/:id/like` · `DELETE .../like` |
+| **Acceptance:** one like per user (unique constraint); idempotent; `likeCount` accurate; toggle state in detail response (`viewerHasLiked`). |
+
+### D2 · Comments (1-level replies)
+
+| | |
+|---|---|
+| Endpoints | `POST /api/v1/recipes/:id/comments` `{ body, parentId? }` · `GET .../comments?page` · `PATCH /api/v1/comments/:id` · `DELETE /api/v1/comments/:id` |
+| **Acceptance:** body 1–1000 chars; `parentId` must be a comment on same recipe; owner edit/delete only; deleted comment shows tombstone or disappears (choose: soft-delete → body replaced with "[deleted]"); listing returns newest-first with reply counts. |
+
+### D3 · Ratings (1–5 + review)
+
+| | |
+|---|---|
+| Endpoint | `POST /api/v1/recipes/:id/ratings` `{ stars: 1-5, review? }` (upsert) |
+| Display formula | `weighted = (v/(v+m))×R + (m/(v+m))×C` where `m`=min votes (e.g. 5), `C`=global mean (e.g. 3.5), `v`=count, `R`=avg |
+
+**Acceptance:**
+- [ ] One row per (user, recipe); re-rating updates, not duplicates
+- [ ] Detail shows both raw avg (`4.6 (120)`) and count; lists sort by weighted value
+- [ ] User's own rating echoed to client (`viewerRating`)
+
+### D4 · Favorites
+
+| | |
+|---|---|
+| Endpoint | `POST/DELETE /api/v1/recipes/:id/favorite` · `GET /api/v1/users/me/favorites` |
+| **Acceptance:** idempotent toggle; favorites list paginated; removed recipe disappears from list. |
+
+### D5 · Following feed
+
+| | |
+|---|---|
+| Endpoint | `GET /api/v1/feed/following?page=` |
+| **Acceptance:** returns public recipes from followed users, newest first; empty state message when following nobody; excludes own duplicates issues (recipes appear once). |
+
+### D6 · "I Tried This Recipe" ★
+
+| | |
+|---|---|
+| Endpoint | `POST /api/v1/recipes/:id/attempts` `{ imageFile, note? }` · `GET .../attempts` |
+| **Acceptance:** photo ≤ 5 MB uploaded to Cloudinary; attempt shows author + date + note; appears in recipe detail gallery section; attempt author can delete own attempt. |
+
+### D7 · Share link
+
+- Public recipes get canonical URL `/recipes/:slug` — works without login.
+- **Acceptance:** shared link renders full detail for guests; private → 404 page.
+
+### D8 · Report content
+
+| | |
+|---|---|
+| Endpoint | `POST /api/v1/reports` `{ targetType: RECIPE|COMMENT, targetId, reason }` |
+| **Acceptance:** one report per user per target (or allow multiple — choose unique to prevent spam); status starts `PENDING`; no public disclosure of reporter; admin UI optional (P8). |
+
+---
+
+## Group E — Weekly Meal Planner *(Phase 6)*
+
+### E1 · Get/create week plan
+
+| | |
+|---|---|
+| Endpoint | `GET /api/v1/meal-plans?weekStart=2026-12-14` · `POST /api/v1/meal-plans` `{ weekStart }` |
+| **Acceptance:** `weekStart` normalized to Monday; auto-create on first access (or explicit POST — pick auto-create for UX); plan scoped to owner. |
+
+### E2 · Add / replace meal entry
+
+| | |
+|---|---|
+| Endpoint | `PUT /api/v1/meal-plans/:id/entries` `{ date, slot: BREAKFAST|LUNCH|DINNER, recipeId, servings }` |
+| **Acceptance:** `PUT` upserts — existing (date, slot) replaced; date must fall within plan week; recipe must be visible to user (public or own); servings 1–20. |
+
+### E3 · Remove / complete
+
+| | |
+|---|---|
+| Endpoint | `DELETE /api/v1/meal-plans/:id/entries?date=&slot=` · `PATCH .../entries/complete` `{ date, slot, completed: true }` |
+| **Acceptance:** completed entries visually checked in grid; state persists across sessions. |
+
+### E4 · History
+
+`GET /api/v1/meal-plans` returns past weeks (latest 12).  
+**Acceptance:** clicking a past week opens read-only grid with re-plan option.
+
+**Planner UI shape (grid):**
+
+| Day | Breakfast | Lunch | Dinner |
+|---|---|---|---|
+| Mon 14 | [recipe] ×2 | — | [recipe] ×4 |
+
+Each cell: recipe thumbnail, servings, replace/remove/complete actions.
+
+---
+
+## Group F — Automatic Grocery List *(Phase 6)*
+
+### F1 · Generate from meal plan
+
+| | |
+|---|---|
+| Endpoint | `POST /api/v1/grocery-lists/from-plan` `{ mealPlanId }` |
+| **Acceptance:** runs in a transaction; scales each ingredient quantity by `entry.servings / recipe.servings`; aggregates by `ingredientId`; creates one `GroceryList` for that week; replacing regenerates (old items removed). |
+
+### F2 · Aggregation & unit merging
+
+```
+same ingredient + same unit family  → sum quantities
+g  ↔ kg   (1000)      ml ↔ L (1000)      tsp ↔ tbsp (×3) — fixed conversion map
+incompatible units for same ingredient → keep as separate lines (no silent guessing)
+```
+
+**Acceptance:** 500 g + 500 g → 1 kg (or 1000 g, pick display rule: keep base unit, show friendly label); mixed "2 cups + 300 ml" remains two lines.
+
+### F3 · Check-off & manual items
+
+| | |
+|---|---|
+| Endpoints | `PATCH /api/v1/grocery-items/:id { checked }` · `POST /api/v1/grocery-lists/:id/items` `{ name, quantity, unit }` · `DELETE /api/v1/grocery-items/:id` · `GET /api/v1/grocery-lists?weekStart=` |
+| **Acceptance:** checks persist; manual items don't break regeneration (flag `isManual` — manual items preserved on regen, chosen behavior); progress bar `n/total` shown. |
+
+---
+
+## Group G — Platform Features *(P1 + P7)*
+
+| ID | Feature | Notes | Phase |
+|---|---|---|---|
+| G1 | Pagination | Cursor or offset; `meta { page, limit, total, totalPages }` on every list | P3 |
+| G2 | Error envelope | `{ statusCode, message, error }` from global exception filter | P1 |
+| G3 | Seed script | ≥ 30 recipes, ≥ 150 ingredients + aliases, ≥ 5 demo users, sample comments/ratings/plans — **critical for demos** | P1 skeleton, P7 full |
+| G4 | Swagger | `/api/docs` open in dev; used for viva walkthrough | P1 |
+| G5 | Rate limiting | `@nestjs/throttler` — global 100/min, auth 10/min | P7 |
+| G6 | Health check | `GET /api/v1/health` → `{ status, db: ok }` | P1 |
+| G7 | CORS + security headers | Helmet, origin = web app URL | P1 |
+
+---
+
+## Group H — Advanced / Optional *(Phase 8, only if time)*
+
+| ID | Feature | Description | Depends on |
+|---|---|---|---|
+| H1 | AI recipe generator | Input ingredients → LLM (Gemini/OpenAI) returns structured recipe; user can save it as a real recipe | P3 recipe model |
+| H2 | Ingredient image recognition | Upload fridge/ingredient photo → CV model (Google Vision / Gemini vision) → ingredient list → feed into C1 search | C1 |
+| H3 | Nutrition calculator | Per-serving kcal/protein/carbs/fats — needs nutrition data source (USDA API or static table for common ingredients) | P3 |
+| H4 | Smart cooking mode | Step-by-step fullscreen view with timers and progress bar — pure frontend | P3 |
+| H5 | Multilingual (Hindi) | i18n UI strings + recipe `language` field; optional translated UI | P7 polish |
+| H6 | Google login | OAuth 2.0 PKCE via `@nestjs/passport` + google strategy | P2 |
+| H7 | Real-time notifications | Socket.IO for new comments/follows | P5 |
+| H8 | Admin moderation UI | Reports queue with resolve/dismiss actions | D8 |
+
+**Priority order if time runs short:** H4 → H1 → H3 → H5 → H6 → H2 → H7 → H8.
+
+---
+
+## Demo Script (for viva — maps to features)
+
+1. Register user A → **A1**
+2. A uploads a recipe with photo → **B1**
+3. Register/log in user B → **A2**
+4. B finds A's recipe in list → **B4**, leaves rating + comment → **D3, D2**
+5. B opens "What's in My Kitchen?", enters potato/onion/tomato/rice → **C1–C2**
+6. B adds recipe to Wednesday dinner → **E2**
+7. B generates grocery list, sees merged quantities → **F1–F2**
+8. B clicks "I Tried This", uploads cooked photo → **D6**
+9. A logs back in, sees B's comment/attempt → **A2, D2, D6**
+
+---
+
+*End of features specification. See [SCHEMA.md](SCHEMA.md) for data model backing these features.*
