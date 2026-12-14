@@ -34,6 +34,9 @@ apps/web/.vite/
 # Prisma
 apps/api/prisma/*.db
 
+# Runtime uploads (avatars etc. — regenerated on upload)
+apps/api/uploads/
+
 # Docker
 pgdata/
 

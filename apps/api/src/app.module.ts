@@ -1,19 +1,37 @@
 import { Module } from '@nestjs/common';
-import { ConfigModule } from '@nestjs/config';
+import { ConfigModule, ConfigService } from '@nestjs/config';
 import { APP_GUARD } from '@nestjs/core';
+import { AuthenticationModule, type Duration } from '@nestjs/authentication';
 import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import { AppController } from './app.controller.js';
 import { AppService } from './app.service.js';
+import { AuthModule } from './auth/auth.module.js';
 import { HealthModule } from './health/health.module.js';
 import { PrismaModule } from './prisma/prisma.module.js';
+import { UsersModule } from './users/users.module.js';
 
 @Module({
   imports: [
     ConfigModule.forRoot({ isGlobal: true }),
+    // Must come before any module that relies on its global guard.
+    AuthenticationModule.forRootAsync({
+      inject: [ConfigService],
+      useFactory: (config: ConfigService) => ({
+        accessToken: {
+          key: config.getOrThrow<string>('JWT_ACCESS_SECRET'),
+          issuer: 'recipehub-api',
+          audience: 'recipehub-web',
+          ttl: (config.get<string>('JWT_ACCESS_TTL') ?? '15m') as Duration,
+        },
+        refreshToken: { ttl: '7d', absoluteTtl: '7d' },
+      }),
+    }),
     ThrottlerModule.forRoot({
       throttlers: [{ ttl: 60_000, limit: 100 }],
     }),
     PrismaModule,
+    UsersModule,
+    AuthModule,
     HealthModule,
   ],
   controllers: [AppController],

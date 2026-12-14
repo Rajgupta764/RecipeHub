@@ -17,17 +17,17 @@
 | Client UI state | **Zustand** | 5.x |
 | Routing | **React Router** | 7.x |
 | Forms | **React Hook Form + Zod** | latest |
-| Backend framework | **NestJS** | 11.x |
+| Backend framework | **NestJS** | 12.x |
 | API style | **REST** under `/api/v1` | — |
 | Validation (server) | **class-validator / class-transformer** | latest |
-| Auth | **JWT** (access) + httpOnly cookie (refresh), **bcrypt** | — |
-| ORM | **Prisma** | 6.x |
+| Auth | **JWT** (access) + httpOnly cookie (refresh), **scrypt** via `@nestjs/authentication` | — |
+| ORM | **Prisma** | 7.x |
 | Database | **PostgreSQL** | 16 |
 | Image storage | **Cloudinary** | free tier |
 | API docs | **Swagger** (`@nestjs/swagger`) | — |
 | Rate limiting | **@nestjs/throttler** | — |
-| Testing | **Jest + Supertest** (API), **Vitest** (web) | — |
-| Lint / format | **ESLint + Prettier** | — |
+| Testing | **Vitest** (+ Supertest for e2e) | — |
+| Lint / format | **oxlint + Prettier** | — |
 | Monorepo | **pnpm workspaces** | — |
 | Local infra | **Docker Compose** (Postgres only) | — |
 | Deployment (target) | **Render** (API) + **Vercel** (web) | free tiers |
@@ -104,13 +104,14 @@ apps/web/src/
 
 ```
 Register/Login
-  → verify bcrypt hash
-  → access JWT  (15 min, HS256, payload: sub, username, role)
-  → refresh token (random 64-byte, stored SHA-256 hashed, 7 days,
-     httpOnly + Secure + SameSite=Strict cookie, rotated every refresh)
+  → verify scrypt hash (PasswordHasher from @nestjs/authentication)
+  → access JWT  (15 min default, HS256, payload: sub, username, role)
+  → refresh token (random, stored SHA-256 hashed, 7 days,
+     httpOnly + SameSite=Strict cookie, path /api/v1/auth,
+     rotated every refresh, family reuse-detection revokes session)
 
-Guards: JwtAuthGuard (global on protected routes)
-        + optional OwnershipGuard / RolesGuard per endpoint
+Guards: global bearer guard (@Public() to opt out)
+        + @Authenticate({ optional: true }) for public-with-viewer routes
 ```
 
 - **Rejected — sessions in DB only:** JWT demonstrates industry pattern; refresh table still gives revocation.

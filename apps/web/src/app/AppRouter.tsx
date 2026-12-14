@@ -1,4 +1,5 @@
 import { createBrowserRouter, RouterProvider } from 'react-router-dom';
+import { RequireAuth } from '../components/auth/RequireAuth';
 import { AppLayout } from '../components/layout/AppLayout';
 import { CommunityPage } from '../features/community/CommunityPage';
 import { HomePage } from '../features/home/HomePage';
@@ -15,7 +16,14 @@ const router = createBrowserRouter([
       { path: '/', element: <HomePage /> },
       { path: '/search', element: <SearchPage /> },
       { path: '/community', element: <CommunityPage /> },
-      { path: '/planner', element: <PlannerPage /> },
+      {
+        path: '/planner',
+        element: (
+          <RequireAuth>
+            <PlannerPage />
+          </RequireAuth>
+        ),
+      },
       { path: '/profile/:username', element: <ProfilePage /> },
       { path: '/login', element: <LoginPage /> },
       { path: '/register', element: <RegisterPage /> },

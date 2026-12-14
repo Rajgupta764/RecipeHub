@@ -1,17 +1,369 @@
-import { UserRound } from 'lucide-react';
+import { zodResolver } from '@hookform/resolvers/zod';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { Camera, Pencil, UserPlus, UserRound, UserCheck } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { useForm } from 'react-hook-form';
+import { Link, useParams } from 'react-router-dom';
+import { z } from 'zod';
+import { useAuth } from '../auth/authStore';
+import { Button } from '../../components/ui/Button';
 import { EmptyState } from '../../components/ui/EmptyState';
+import { Skeleton } from '../../components/ui/Skeleton';
+import { TextField } from '../../components/ui/TextField';
+import { api, getErrorMessage } from '../../lib/api';
+
+interface ProfileView {
+  id: string;
+  name: string;
+  username: string;
+  bio: string | null;
+  avatarUrl: string | null;
+  interests: string[];
+  createdAt: string;
+  followersCount: number;
+  followingCount: number;
+  recipesCount: number;
+  email?: string;
+  isFollowing?: boolean;
+}
+
+const editSchema = z.object({
+  name: z.string().min(2, 'At least 2 characters').max(50),
+  bio: z.string().max(500, 'Max 500 characters').optional(),
+  interests: z.string().optional(),
+});
+
+type EditValues = z.infer<typeof editSchema>;
+
+function initials(name: string): string {
+  return name
+    .split(/\s+/)
+    .map((part) => part[0])
+    .filter(Boolean)
+    .slice(0, 2)
+    .join('')
+    .toUpperCase();
+}
+
+function Stat({ value, label }: { value: number; label: string }) {
+  return (
+    <div className="text-center">
+      <p className="font-heading text-2xl font-semibold text-ink">{value}</p>
+      <p className="text-xs font-semibold uppercase tracking-wide text-muted">{label}</p>
+    </div>
+  );
+}
 
 export function ProfilePage() {
-  return (
-    <div className="container-page section">
-      <p className="eyebrow">— Profile</p>
-      <h1 className="mt-2 text-3xl font-semibold lg:text-4xl">Your kitchen identity</h1>
-      <div className="mt-10">
+  const { username } = useParams<{ username: string }>();
+  const authUser = useAuth((s) => s.user);
+  const status = useAuth((s) => s.status);
+  const setUser = useAuth((s) => s.setUser);
+  const queryClient = useQueryClient();
+
+  const isOwner = authUser?.username === username;
+  const [editing, setEditing] = useState(false);
+  const [actionError, setActionError] = useState<string | null>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const profileQuery = useQuery({
+    queryKey: ['profile', username],
+    queryFn: async () => (await api.get<ProfileView>(`/users/${username}`)).data,
+    enabled: !!username,
+  });
+
+  const profile = profileQuery.data;
+
+  const {
+    register,
+    handleSubmit,
+    reset,
+    formState: { errors, isSubmitting },
+  } = useForm<EditValues>({ resolver: zodResolver(editSchema) });
+
+  useEffect(() => {
+    if (profile && editing) {
+      reset({
+        name: profile.name,
+        bio: profile.bio ?? '',
+        interests: profile.interests.join(', '),
+      });
+    }
+  }, [profile, editing, reset]);
+
+  const saveProfile = useMutation({
+    mutationFn: async (values: EditValues) => {
+      const res = await api.patch<ProfileView>('/users/me', {
+        name: values.name,
+        bio: values.bio ?? '',
+        interests: (values.interests ?? '')
+          .split(',')
+          .map((i) => i.trim())
+          .filter(Boolean),
+      });
+      return res.data;
+    },
+    onSuccess: (updated) => {
+      if (authUser) {
+        setUser({
+          ...authUser,
+          name: updated.name,
+          username: updated.username,
+          bio: updated.bio,
+          avatarUrl: updated.avatarUrl,
+          interests: updated.interests,
+        });
+      }
+      queryClient.setQueryData(['profile', username], (old: ProfileView | undefined) =>
+        old ? { ...old, ...updated, email: old.email } : old,
+      );
+      setEditing(false);
+      setActionError(null);
+    },
+    onError: (err) => setActionError(getErrorMessage(err)),
+  });
+
+  const followMutation = useMutation({
+    mutationFn: async (following: boolean) => {
+      const res = following
+        ? await api.post<{ following: boolean; followersCount: number }>(
+            `/users/${profile?.id}/follow`,
+          )
+        : await api.delete<{ following: boolean; followersCount: number }>(
+            `/users/${profile?.id}/follow`,
+          );
+      return res.data;
+    },
+    onSuccess: (data) => {
+      queryClient.setQueryData(['profile', username], (old: ProfileView | undefined) =>
+        old ? { ...old, followersCount: data.followersCount, isFollowing: data.following } : old,
+      );
+      setActionError(null);
+    },
+    onError: (err) => setActionError(getErrorMessage(err)),
+  });
+
+  const avatarMutation = useMutation({
+    mutationFn: async (file: File) => {
+      const form = new FormData();
+      form.append('file', file);
+      const res = await api.post<{ avatarUrl: string }>('/users/me/avatar', form);
+      return res.data.avatarUrl;
+    },
+    onSuccess: (avatarUrl) => {
+      if (authUser) setUser({ ...authUser, avatarUrl });
+      queryClient.setQueryData(['profile', username], (old: ProfileView | undefined) =>
+        old ? { ...old, avatarUrl } : old,
+      );
+      setActionError(null);
+    },
+    onError: (err) => setActionError(getErrorMessage(err)),
+  });
+
+  if (profileQuery.isLoading) {
+    return (
+      <div className="container-page section">
+        <Skeleton className="h-56 w-full rounded-panel" />
+      </div>
+    );
+  }
+
+  if (profileQuery.isError || !profile) {
+    return (
+      <div className="container-page section">
         <EmptyState
           icon={<UserRound className="h-12 w-12" />}
-          title="Profiles arrive in Phase 2"
-          description="Avatar, bio, cooking interests, followers and your uploaded recipes will live here."
+          title="Profile not found"
+          description="This cook may have changed their username."
         />
+        <div className="mt-6 text-center">
+          <Link to="/" className="text-sm font-semibold text-forest hover:underline">
+            Back to Discover
+          </Link>
+        </div>
+      </div>
+    );
+  }
+
+  const joined = new Date(profile.createdAt).toLocaleDateString(undefined, {
+    month: 'long',
+    year: 'numeric',
+  });
+
+  return (
+    <div className="container-page section">
+      <div className="max-w-3xl">
+        {/* Header card — DESIGN §5.6 */}
+        <div className="rounded-panel border border-line bg-card p-6 shadow-soft sm:p-8">
+          <div className="flex flex-col gap-6 sm:flex-row sm:items-start">
+            <div className="relative shrink-0">
+              <div className="h-24 w-24 overflow-hidden rounded-full ring-4 ring-sage">
+                {profile.avatarUrl ? (
+                  <img
+                    src={profile.avatarUrl}
+                    alt={`${profile.name}'s avatar`}
+                    className="h-full w-full object-cover"
+                  />
+                ) : (
+                  <span className="flex h-full w-full items-center justify-center bg-forest font-heading text-2xl text-cream">
+                    {initials(profile.name)}
+                  </span>
+                )}
+              </div>
+              {isOwner && (
+                <>
+                  <input
+                    ref={fileInputRef}
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp"
+                    className="hidden"
+                    onChange={(event) => {
+                      const file = event.target.files?.[0];
+                      if (file) avatarMutation.mutate(file);
+                      event.target.value = '';
+                    }}
+                  />
+                  <button
+                    type="button"
+                    aria-label="Change photo"
+                    onClick={() => fileInputRef.current?.click()}
+                    className="absolute -bottom-1 -right-1 cursor-pointer rounded-full border border-line bg-card p-2 text-ink shadow-soft hover:bg-sage"
+                  >
+                    <Camera className="h-4 w-4" aria-hidden />
+                  </button>
+                </>
+              )}
+            </div>
+
+            <div className="min-w-0 flex-1">
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div>
+                  <h1 className="font-heading text-3xl font-semibold text-ink">{profile.name}</h1>
+                  <p className="mt-0.5 text-muted">@{profile.username}</p>
+                </div>
+                <div className="flex gap-2">
+                  {isOwner ? (
+                    <Button
+                      size="sm"
+                      variant={editing ? 'ghost' : 'outline'}
+                      onClick={() => setEditing((v) => !v)}
+                    >
+                      <Pencil className="h-4 w-4" aria-hidden />
+                      {editing ? 'Cancel' : 'Edit profile'}
+                    </Button>
+                  ) : status === 'authenticated' ? (
+                    <Button
+                      size="sm"
+                      variant={profile.isFollowing ? 'outline' : 'primary'}
+                      loading={followMutation.isPending}
+                      onClick={() => followMutation.mutate(!profile.isFollowing)}
+                    >
+                      {profile.isFollowing ? (
+                        <>
+                          <UserCheck className="h-4 w-4" aria-hidden /> Following
+                        </>
+                      ) : (
+                        <>
+                          <UserPlus className="h-4 w-4" aria-hidden /> Follow
+                        </>
+                      )}
+                    </Button>
+                  ) : (
+                    <Link to="/login">
+                      <Button size="sm">
+                        <UserPlus className="h-4 w-4" aria-hidden /> Follow
+                      </Button>
+                    </Link>
+                  )}
+                </div>
+              </div>
+
+              {profile.bio && <p className="mt-3 text-sm leading-relaxed text-ink">{profile.bio}</p>}
+
+              <div className="mt-5 flex max-w-sm items-center justify-between border-t border-line pt-4">
+                <Stat value={profile.recipesCount} label="Recipes" />
+                <Stat value={profile.followersCount} label="Followers" />
+                <Stat value={profile.followingCount} label="Following" />
+              </div>
+
+              <div className="mt-4 flex flex-wrap items-center gap-2 text-xs text-muted">
+                <span>Joined {joined}</span>
+                {profile.email && <span>· {profile.email}</span>}
+              </div>
+            </div>
+          </div>
+
+          {profile.interests.length > 0 && (
+            <div className="mt-6 flex flex-wrap gap-2 border-t border-line pt-5">
+              {profile.interests.map((interest) => (
+                <span
+                  key={interest}
+                  className="rounded-full bg-sage px-3 py-1 text-sm font-medium text-ink"
+                >
+                  {interest}
+                </span>
+              ))}
+            </div>
+          )}
+        </div>
+
+        {actionError && (
+          <p role="alert" className="mt-4 rounded-xl bg-terracotta/10 px-4 py-3 text-sm text-terracotta">
+            {actionError}
+          </p>
+        )}
+
+        {isOwner && editing && (
+          <form
+            onSubmit={handleSubmit((values) => saveProfile.mutate(values))}
+            noValidate
+            className="mt-6 rounded-panel border border-line bg-card p-6 shadow-soft"
+          >
+            <h2 className="font-heading text-xl font-semibold text-ink">Edit profile</h2>
+            <div className="mt-5 space-y-4">
+              <TextField
+                label="Display name"
+                error={errors.name?.message}
+                {...register('name')}
+              />
+              <div>
+                <label htmlFor="bio" className="block text-sm font-semibold text-ink">
+                  Bio
+                </label>
+                <textarea
+                  id="bio"
+                  rows={3}
+                  placeholder="Home cook, chilli enthusiast, pasta believer…"
+                  aria-invalid={errors.bio ? true : undefined}
+                  className={`mt-1.5 w-full rounded-xl border bg-card px-4 py-3 text-base text-ink outline-none transition-shadow placeholder:text-muted/70 focus:ring-2 focus:ring-forest ${
+                    errors.bio ? 'border-terracotta' : 'border-line'
+                  }`}
+                  {...register('bio')}
+                />
+                {errors.bio && (
+                  <p className="mt-1.5 text-sm text-terracotta" role="alert">
+                    {errors.bio.message}
+                  </p>
+                )}
+              </div>
+              <TextField
+                label="Cooking interests"
+                placeholder="italian, baking, meal-prep"
+                hint="Comma-separated — shows as chips on your profile"
+                error={errors.interests?.message}
+                {...register('interests')}
+              />
+            </div>
+            <div className="mt-6 flex gap-3">
+              <Button type="submit" loading={isSubmitting || saveProfile.isPending}>
+                Save changes
+              </Button>
+              <Button type="button" variant="ghost" onClick={() => setEditing(false)}>
+                Cancel
+              </Button>
+            </div>
+          </form>
+        )}
       </div>
     </div>
   );

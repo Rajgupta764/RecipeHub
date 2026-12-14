@@ -55,7 +55,7 @@ Docs ──► Scaffold ──► Auth ──► Recipes ──► Search ──
 
 ---
 
-### Phase 1 — Scaffold & Infrastructure
+### Phase 1 — Scaffold & Infrastructure ✅ *(committed: `ab1f372`)*
 
 | # | Task | Notes |
 |---|---|---|
@@ -74,24 +74,26 @@ Docs ──► Scaffold ──► Auth ──► Recipes ──► Search ──
 
 ---
 
-### Phase 2 — Authentication & Profiles
+### Phase 2 — Authentication & Profiles ✅
 
 **Order:** schema (users, refresh_tokens) → auth module → users module → tests → frontend pages.
 
-| # | Task | Covers |
-|---|---|---|
-| 2.1 | Write Prisma models: `User`, `RefreshToken` (+ enums `Role`) | SCHEMA 4.1–4.2 |
-| 2.2 | `AuthModule`: register, login, refresh (rotation), logout | A1–A4, FR-1.1–1.4 |
-| 2.3 | bcrypt hashing, access JWT strategy, refresh cookie handling (httpOnly, SameSite) | NFR-1 |
-| 2.4 | `JwtAuthGuard` global + `@Public()` decorator for open routes | FR-1.5 |
-| 2.5 | `UsersModule`: `GET /users/:username`, `PATCH /users/me` | A5, FR-1.6 |
-| 2.6 | Avatar upload (signed Cloudinary) | A6, FR-1.7 |
-| 2.7 | Follow/unfollow endpoints + counts | A7, FR-1.8 |
-| 2.8 | Throttler on auth routes (10/min) | NFR-3 |
-| 2.9 | Backend tests: register/login/refresh/logout e2e, guard behavior | NFR-9 |
-| 2.10 | Frontend: login/register pages, auth store (Zustand), protected routes, profile page (view/edit/avatar), follow button — follows [DESIGN.md](DESIGN.md) | |
+| # | Task | Covers | Status |
+|---|---|---|---|
+| 2.1 | Write Prisma models: `User`, `RefreshToken` (+ enums `Role`, `Follow`) | SCHEMA 4.1–4.2 | ✅ |
+| 2.2 | `AuthModule`: register, login, refresh (rotation), logout | A1–A4, FR-1.1–1.4 | ✅ |
+| 2.3 | scrypt hashing (`@nestjs/authentication`), access JWT strategy, refresh cookie handling (httpOnly, SameSite) | NFR-1 | ✅ |
+| 2.4 | Global bearer guard + `@Public()` / `@Authenticate({ optional: true })` for open routes | FR-1.5 | ✅ |
+| 2.5 | `UsersModule`: `GET /users/:username`, `PATCH /users/me` | A5, FR-1.6 | ✅ |
+| 2.6 | Avatar upload (**Cloudinary stubbed** → local `/uploads/avatars/`) | A6, FR-1.7 | ✅ |
+| 2.7 | Follow/unfollow endpoints + counts (moved here from P5 — profile needs them) | A7, FR-1.8 | ✅ |
+| 2.8 | Throttler on auth routes (10/min) | NFR-3 | ✅ |
+| 2.9 | Backend tests: register/login/refresh/logout e2e, guard behavior (15 unit + 10 e2e) | NFR-9 | ✅ |
+| 2.10 | Frontend: login/register pages, auth store (Zustand), protected routes, profile page (view/edit/avatar), follow button — follows [DESIGN.md](DESIGN.md) | | ✅ |
 
 **DoD:** two-browser test — register A & B, A follows B, profile updates persist, expired access token recovers via refresh, logout invalidates session. Tests green.
+
+**Status: ✅ passed** — 16/16 DoD checks (`dod-test.mjs`: 2 cookie-jar "browsers"), quality gate green (lint, typecheck, 15 unit, 10 e2e), live login verified in browser. *(Committed as Commit 2.)*
 
 ---
 
@@ -138,12 +140,12 @@ Docs ──► Scaffold ──► Auth ──► Recipes ──► Search ──
 
 | # | Task | Covers |
 |---|---|---|
-| 5.1 | Prisma: `Like`, `Favorite`, `Rating`, `Comment`, `Follow`, `CookedAttempt`, `Report` | SCHEMA 4.10–4.15, 4.20 |
+| 5.1 | Prisma: `Like`, `Favorite`, `Rating`, `Comment`, `CookedAttempt`, `Report` (`Follow` done in P2) | SCHEMA 4.10–4.15, 4.20 |
 | 5.2 | Like/unlike + `likeCount` transactional update | D1, FR-4.1 |
 | 5.3 | Favorites toggle + list | D4, FR-4.6 |
 | 5.4 | Ratings upsert + weighted score util + counters | D3, FR-4.4–4.5 |
 | 5.5 | Comments CRUD + 1-level replies + `commentCount` | D2, FR-4.2–4.3 |
-| 5.6 | Follow/unfollow (if not done in P2) + following feed | D5, FR-4.7 |
+| 5.6 | Following feed (follow/unfollow done in P2) | D5, FR-4.7 |
 | 5.7 | Cooked attempts (photo upload) | D6, FR-4.8 |
 | 5.8 | Report endpoint (unique per target) | D8, FR-4.10 |
 | 5.9 | Share route `/recipes/:slug` public rendering | D7, FR-4.9 |
@@ -271,12 +273,20 @@ A phase is "done" when:
 
 ---
 
-## 8. Immediate Next Steps (after docs approval)
+## 8. Progress & Immediate Next Steps
 
-1. **Phase 1.1–1.3:** git init, pnpm workspace, Docker Compose Postgres.
-2. **Phase 1.4–1.5:** scaffold `apps/api` (NestJS) and `apps/web` (Vite React TS + Tailwind).
-3. **Phase 1.6–1.7:** Prisma init + first migration + global API plumbing.
-4. Begin **Phase 2** (users/refresh_tokens schema → auth endpoints).
+| Phase | Status |
+|---|---|
+| 0 — Documentation | ✅ complete |
+| 1 — Scaffold & infrastructure | ✅ complete (commit `ab1f372`) |
+| 2 — Authentication & profiles | ✅ complete (DoD 16/16, gate green, Commit 2) |
+| 3 — Recipe CRUD & images | ⬜ **next** |
+
+**Next up (Phase 3):**
+1. Catalog tables (categories, cuisines, ingredients) + recipe model → migration.
+2. `RecipesModule` CRUD (transactional create, slug generation, owner-only edit/delete).
+3. Cover-image upload (reuse the `/uploads/` stub pattern from avatars).
+4. Seed skeleton (categories/cuisines/ingredients) + recipe list/detail frontend.
 
 ---
 

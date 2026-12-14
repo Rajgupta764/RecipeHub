@@ -1,4 +1,5 @@
 import { ArgumentsHost, Catch, ExceptionFilter, HttpException, HttpStatus } from '@nestjs/common';
+import { AuthenticationError } from '@nestjs/authentication';
 import type { Request, Response } from 'express';
 
 @Catch()
@@ -19,6 +20,34 @@ export class HttpExceptionFilter implements ExceptionFilter {
         statusCode,
         message,
         error,
+        path: request.url,
+        timestamp: new Date().toISOString(),
+      });
+      return;
+    }
+
+    // @nestjs/authentication errors that escaped the module's interceptor.
+    if (exception instanceof AuthenticationError) {
+      response.status(exception.status).json({
+        statusCode: exception.status,
+        message: exception.message,
+        error: exception.code ?? 'Unauthorized',
+        path: request.url,
+        timestamp: new Date().toISOString(),
+      });
+      return;
+    }
+
+    // Multer upload failures (file too large, unexpected stream error).
+    const multerCode = (exception as { code?: string })?.code;
+    if (typeof multerCode === 'string' && multerCode.startsWith('LIMIT_')) {
+      response.status(HttpStatus.BAD_REQUEST).json({
+        statusCode: HttpStatus.BAD_REQUEST,
+        message:
+          multerCode === 'LIMIT_FILE_SIZE'
+            ? 'File too large (max 5 MB)'
+            : 'Upload failed',
+        error: 'BadRequest',
         path: request.url,
         timestamp: new Date().toISOString(),
       });

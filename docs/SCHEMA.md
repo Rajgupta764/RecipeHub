@@ -77,11 +77,11 @@ enum GroceryItemSource { GENERATED  MANUAL }
 
 | Column | Type | Constraints | Notes |
 |---|---|---|---|
-| id | uuid | PK, default gen_random_uuid() | |
+| id | text | PK | uuid string assigned by the app |
 | name | varchar(50) | NOT NULL | display name |
 | username | varchar(30) | NOT NULL, UNIQUE | `a-z0-9_`, indexed |
 | email | varchar(255) | NOT NULL, UNIQUE | lowercased before save |
-| passwordHash | varchar(255) | NOT NULL | bcrypt, cost ≥ 12 |
+| passwordHash | varchar(255) | NOT NULL | scrypt (`PasswordHasher` from `@nestjs/authentication`) |
 | bio | varchar(500) | NULL | |
 | avatarUrl | varchar(500) | NULL | Cloudinary |
 | interests | text[] | NULL, default '{}' | cooking tags e.g. `{indian,dessert}` |
@@ -95,17 +95,23 @@ enum GroceryItemSource { GENERATED  MANUAL }
 
 ### 4.2 `refresh_tokens`
 
+Refresh-token storage matches the `RefreshTokenStore` contract of `@nestjs/authentication`: the PK `id` **is** the sha256 hash of the cookie token (raw token never stored), and one *family* per login session enables rotation with reuse detection.
+
 | Column | Type | Constraints | Notes |
 |---|---|---|---|
-| id | uuid | PK | |
-| userId | uuid | FK → users.id, ON DELETE CASCADE | |
-| tokenHash | varchar(255) | NOT NULL | sha256 of cookie token — never store raw |
-| expiresAt | timestamptz | NOT NULL | 7 days |
-| revokedAt | timestamptz | NULL | set on logout/rotation |
+| id | text | PK | sha256(token) — lookup key and primary key |
+| familyId | text | NOT NULL, indexed | one family per issued session |
+| userId | text | FK → users.id, ON DELETE CASCADE | |
+| expiresAt | timestamptz | NOT NULL | per-token expiry (7 days) |
+| familyExpiresAt | timestamptz | NOT NULL, indexed | absolute family lifetime (7 days) |
+| usedAt | timestamptz | NULL | set when rotated |
+| revoked | boolean | NOT NULL, default false | set on logout / reuse detection |
+| claims | jsonb | NULL | optional custom claims |
 | createdAt | timestamptz | NOT NULL | |
 
-**Indexes:** `tokenHash` (lookup), `userId`  
-**Rotation:** on refresh → revoke old, insert new (transactional).
+**Indexes:** `familyId`, `userId`, `familyExpiresAt`  
+**Rotation:** on refresh → mark old `usedAt`, insert new token in same family (row-locked, `FOR UPDATE` on family rows in id order).  
+**Reuse detection:** presenting an already-`usedAt`/`revoked` token revokes the whole family → subsequent refreshes return `401`.
 
 ---
 
@@ -295,8 +301,8 @@ weighted = (v/(v+m)) * R + (m/(v+m)) * C
 
 | Column | Type | Constraints |
 |---|---|---|
-| followerId | uuid | PK part, FK → users CASCADE |
-| followingId | uuid | PK part, FK → users CASCADE |
+| followerId | text | PK part, FK → users CASCADE |
+| followingId | text | PK part, FK → users CASCADE |
 | createdAt | timestamptz | NOT NULL |
 
 **PK (followerId, followingId)** · **CHECK (followerId <> followingId)** — no self-follow · index on `followingId`.

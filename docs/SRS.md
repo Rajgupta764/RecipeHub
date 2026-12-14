@@ -77,7 +77,7 @@ All three roles use the **same account** — a single user can be all three at d
 - **C1** — Backend written in NestJS (TypeScript); frontend in React (TypeScript).
 - **C2** — All data stored in PostgreSQL via Prisma ORM; no SQL written outside Prisma except migrations.
 - **C3** — All API routes namespaced under `/api/v1`.
-- **C4** — Passwords stored only as bcrypt hashes; never logged or returned by any API.
+- **C4** — Passwords stored only as scrypt hashes; never logged or returned by any API.
 - **C5** — Images stored on Cloudinary; the database stores URLs only.
 - **C6** — Solo developer, 8–12 week timeline → phased delivery per [ROADMAP.md](ROADMAP.md).
 
@@ -262,7 +262,7 @@ Admin (optional)
 
 | ID | Category | Requirement |
 |---|---|---|
-| NFR-1 | Security | Passwords hashed with bcrypt (cost ≥ 12); JWT signed with HS256 from env secret; refresh tokens stored hashed, revocable |
+| NFR-1 | Security | Passwords hashed with scrypt (via `@nestjs/authentication` `PasswordHasher`, logN ≥ 2¹⁴ default); JWT signed with HS256 from env secret; refresh tokens stored hashed, revocable |
 | NFR-2 | Security | All mutating endpoints require authentication + ownership/role checks; inputs validated by class-validator (whitelist, forbid non-whitelisted) |
 | NFR-3 | Security | API rate-limited (e.g. 100 req/min/IP general; 10 req/min on auth endpoints); CORS restricted to frontend origin |
 | NFR-4 | Performance | API p95 latency < 300 ms for CRUD; search < 500 ms at 10k recipes; list endpoints paginated (no unbounded responses) |

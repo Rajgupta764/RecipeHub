@@ -37,15 +37,15 @@ API base path: `/api/v1`. Auth header: `Authorization: Bearer <accessToken>` (ex
 |---|---|
 | Endpoint | `POST /api/v1/auth/register` |
 | Body | `{ name, username, email, password }` |
-| Returns | `201` → `{ user: PublicUser }` (tokens set automatically: access in body, refresh in httpOnly cookie) |
+| Returns | `201` → `{ accessToken, user }` (refresh token set as httpOnly cookie) |
 | Validation | name 2–50 chars; username 3–30 `a-z0-9_` unique; email unique; password ≥ 8 chars, ≥1 letter, ≥1 number |
 | Errors | `409` email/username already exists · `422` validation failed |
 
 **Acceptance criteria:**
-- [ ] New user persisted with bcrypt-hashed password (never plaintext in DB or logs)
-- [ ] Duplicate email/username rejected with 409
-- [ ] Response never contains `passwordHash`
-- [ ] On success user is logged in (cookies + token issued)
+- [x] New user persisted with scrypt-hashed password (never plaintext in DB or logs)
+- [x] Duplicate email/username rejected with 409
+- [x] Response never contains `passwordHash`
+- [x] On success user is logged in (cookies + token issued)
 
 ### A2 · Login
 
@@ -57,9 +57,9 @@ API base path: `/api/v1`. Auth header: `Authorization: Bearer <accessToken>` (ex
 | Errors | `401` invalid credentials (same message for unknown user / wrong password) |
 
 **Acceptance criteria:**
-- [ ] Works with either email or username
-- [ ] Wrong password → 401, no token issued
-- [ ] Access token TTL = 15 min
+- [x] Works with either email or username
+- [x] Wrong password → 401, no token issued
+- [x] Access token TTL = 15 min (default; `JWT_ACCESS_TTL` env override)
 
 ### A3 · Refresh session
 
@@ -70,9 +70,9 @@ API base path: `/api/v1`. Auth header: `Authorization: Bearer <accessToken>` (ex
 | Returns | `200` → `{ accessToken }` + rotated refresh cookie |
 
 **Acceptance criteria:**
-- [ ] Returns new access token while refresh cookie valid (7 days)
-- [ ] Refresh token rotated on every use; old token invalidated
-- [ ] Missing/expired/revoked cookie → `401`
+- [x] Returns new access token while refresh cookie valid (7 days)
+- [x] Refresh token rotated on every use; old token invalidated
+- [x] Missing/expired/revoked cookie → `401`
 
 ### A4 · Logout
 
@@ -82,7 +82,7 @@ API base path: `/api/v1`. Auth header: `Authorization: Bearer <accessToken>` (ex
 | Returns | `204`, clears refresh cookie, revokes token server-side |
 
 **Acceptance criteria:**
-- [ ] Same refresh token cannot be reused after logout
+- [x] Same refresh token cannot be reused after logout
 
 ### A5 · Profile view / edit
 
@@ -90,10 +90,10 @@ API base path: `/api/v1`. Auth header: `Authorization: Bearer <accessToken>` (ex
 |---|---|
 | Endpoint | `GET /api/v1/users/:username` (public) · `PATCH /api/v1/users/me` (auth) |
 | Body (PATCH) | `{ name?, bio?, interests?: string[] }` |
-| Returns | Public profile: name, username, bio, avatar, interests, followersCount, followingCount, recipesCount |
+| Returns | Public profile: name, username, bio, avatar, interests, followersCount, followingCount, recipesCount, `isFollowing` (signed-in non-owner viewers only) |
 
 **Acceptance criteria:**
-- [ ] Public profile never exposes email unless it's the owner
+- [x] Public profile never exposes email unless it's the owner
 - [ ] Username change validated for uniqueness (optional feature — can lock username)
 
 ### A6 · Avatar upload
@@ -102,11 +102,11 @@ API base path: `/api/v1`. Auth header: `Authorization: Bearer <accessToken>` (ex
 |---|---|
 | Endpoint | `POST /api/v1/users/me/avatar` |
 | Body | `multipart/form-data` with `file` (≤ 5 MB, jpeg/png/webp) |
-| Returns | `{ avatarUrl }` (Cloudinary URL) |
+| Returns | `{ avatarUrl }` — **Cloudinary stubbed in Phase 2:** file stored on disk at `/uploads/avatars/…`, served statically by the API |
 
 **Acceptance criteria:**
-- [ ] Old avatar replaced (Cloudinary public_id reused/overwritten or folder cleaned)
-- [ ] Invalid file type/size → `400` with clear message
+- [x] Old avatar replaced (previous file removed from disk; Cloudinary public_id reuse when real Cloudinary lands)
+- [x] Invalid file type/size → `400` with clear message
 
 ### A7 · Follow / Unfollow
 
@@ -116,10 +116,10 @@ API base path: `/api/v1`. Auth header: `Authorization: Bearer <accessToken>` (ex
 | Returns | `200` → `{ following: true/false, followersCount }` |
 
 **Acceptance criteria:**
-- [ ] Cannot follow yourself → `400`
-- [ ] Double-follow is idempotent (no duplicate rows; second call returns existing state)
-- [ ] Unfollow decrements count
-- [ ] Composite PK `(followerId, followingId)` guarantees uniqueness
+- [x] Cannot follow yourself → `400`
+- [x] Double-follow is idempotent (no duplicate rows; second call returns existing state)
+- [x] Unfollow decrements count
+- [x] Composite PK `(followerId, followingId)` guarantees uniqueness
 
 ---
 
