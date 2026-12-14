@@ -14,6 +14,11 @@ enum Role {
   ADMIN
 }
 
+enum Visibility {
+  PUBLIC
+  PRIVATE
+}
+
 model User {
   id           String    @id @default(uuid())
   name         String    @db.VarChar(50)
@@ -30,6 +35,7 @@ model User {
   refreshTokens RefreshToken[]
   followers     Follow[]      @relation("follower")
   following     Follow[]      @relation("following")
+  recipes       Recipe[]
 
   @@map("users")
 }
@@ -65,4 +71,122 @@ model Follow {
   @@id([followerId, followingId])
   @@index([followingId])
   @@map("follows")
+}
+
+model Category {
+  id        String   @id @default(uuid())
+  name      String   @unique @db.VarChar(40)
+  slug      String   @unique @db.VarChar(40)
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  recipes Recipe[]
+
+  @@map("categories")
+}
+
+model Cuisine {
+  id        String   @id @default(uuid())
+  name      String   @unique @db.VarChar(40)
+  slug      String   @unique @db.VarChar(40)
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  recipes Recipe[]
+
+  @@map("cuisines")
+}
+
+model Ingredient {
+  id             String   @id @default(uuid())
+  name           String   @unique @db.VarChar(60)
+  normalizedName String   @unique @map("normalized_name") @db.VarChar(60)
+  category       String?  @db.VarChar(40)
+  isVeg          Boolean  @default(true) @map("is_veg")
+  isStaple       Boolean  @default(false) @map("is_staple")
+  createdAt      DateTime @default(now()) @map("created_at")
+  updatedAt      DateTime @updatedAt @map("updated_at")
+
+  aliases     IngredientAlias[]
+  recipeLinks RecipeIngredient[]
+
+  @@map("ingredients")
+}
+
+model IngredientAlias {
+  id           String @id @default(uuid())
+  ingredientId String @map("ingredient_id")
+  alias        String @unique @db.VarChar(60)
+
+  ingredient Ingredient @relation(fields: [ingredientId], references: [id], onDelete: Cascade)
+
+  @@index([ingredientId])
+  @@map("ingredient_aliases")
+}
+
+model Recipe {
+  id            String     @id @default(uuid())
+  userId        String     @map("user_id")
+  title         String     @db.VarChar(120)
+  slug          String     @unique @db.VarChar(160)
+  description   String     @db.VarChar(2000)
+  coverImageUrl String?    @map("cover_image_url") @db.VarChar(500)
+  prepTimeMin   Int        @map("prep_time_min")
+  cookTimeMin   Int        @map("cook_time_min")
+  servings      Int
+  categoryId    String     @map("category_id")
+  cuisineId     String     @map("cuisine_id")
+  visibility    Visibility @default(PUBLIC)
+  isVeg         Boolean    @default(true) @map("is_veg")
+  likeCount     Int        @default(0) @map("like_count")
+  commentCount  Int        @default(0) @map("comment_count")
+  favoriteCount Int        @default(0) @map("favorite_count")
+  ratingSum     Int        @default(0) @map("rating_sum")
+  ratingCount   Int        @default(0) @map("rating_count")
+  deletedAt     DateTime?  @map("deleted_at")
+  createdAt     DateTime   @default(now()) @map("created_at")
+  updatedAt     DateTime   @updatedAt @map("updated_at")
+
+  user        User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  category    Category          @relation(fields: [categoryId], references: [id])
+  cuisine     Cuisine           @relation(fields: [cuisineId], references: [id])
+  ingredients RecipeIngredient[]
+  instructions Instruction[]
+
+  @@index([userId])
+  @@index([visibility, deletedAt, createdAt])
+  @@index([visibility, deletedAt, cuisineId])
+  @@map("recipes")
+}
+
+model RecipeIngredient {
+  id           String   @id @default(uuid())
+  recipeId     String   @map("recipe_id")
+  ingredientId String   @map("ingredient_id")
+  nameOverride String?  @map("name_override") @db.VarChar(60)
+  quantity     Decimal  @db.Decimal(8, 2)
+  unit         String   @db.VarChar(20)
+  isOptional   Boolean  @default(false) @map("is_optional")
+  isStaple     Boolean  @default(false) @map("is_staple")
+  position     Int      @default(0)
+
+  recipe     Recipe     @relation(fields: [recipeId], references: [id], onDelete: Cascade)
+  ingredient Ingredient @relation(fields: [ingredientId], references: [id])
+
+  @@index([recipeId, position])
+  @@index([ingredientId])
+  @@map("recipe_ingredients")
+}
+
+model Instruction {
+  id        String  @id @default(uuid())
+  recipeId  String  @map("recipe_id")
+  stepNumber Int
+  text      String  @db.VarChar(2000)
+  imageUrl  String? @map("image_url") @db.VarChar(500)
+
+  recipe Recipe @relation(fields: [recipeId], references: [id], onDelete: Cascade)
+
+  @@unique([recipeId, stepNumber])
+  @@map("instructions")
 }

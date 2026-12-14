@@ -12,6 +12,7 @@ describe('UsersService', () => {
       count: ReturnType<typeof vi.fn>;
     };
     user: { findUnique: ReturnType<typeof vi.fn> };
+    recipe: { count: ReturnType<typeof vi.fn> };
   };
   let repo: {
     findByUsername: ReturnType<typeof vi.fn>;
@@ -27,6 +28,7 @@ describe('UsersService', () => {
     prisma = {
       follow: { upsert: vi.fn(), deleteMany: vi.fn(), count: vi.fn() },
       user: { findUnique: vi.fn() },
+      recipe: { count: vi.fn().mockResolvedValue(0) },
     };
     repo = {
       findByUsername: vi.fn(),

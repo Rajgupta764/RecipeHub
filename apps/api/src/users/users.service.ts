@@ -33,6 +33,7 @@ export class UsersService {
     const user = await this.users.findByUsername(username);
     if (!user) throw new NotFoundException('User not found');
     const counts = await this.counts(user.id);
+    const isOwner = viewer?.id === user.id;
     const view: ProfileView = {
       id: user.id,
       name: user.name,
@@ -42,7 +43,7 @@ export class UsersService {
       interests: user.interests,
       createdAt: user.createdAt,
       ...counts,
-      recipesCount: 0,
+      recipesCount: await this.recipeCount(user.id, isOwner ?? false),
     };
     if (viewer && viewer.id === user.id) view.email = user.email;
     if (viewer && viewer.id !== user.id) {
@@ -110,6 +111,46 @@ export class UsersService {
 
   private async followerCount(userId: string): Promise<number> {
     return this.prisma.follow.count({ where: { followingId: userId } });
+  }
+
+  /** Owners see all their recipes (incl. private); visitors see public only. */
+  private async recipeCount(userId: string, isOwner: boolean): Promise<number> {
+    return this.prisma.recipe.count({
+      where: {
+        userId,
+        deletedAt: null,
+        ...(isOwner ? {} : { visibility: 'PUBLIC' as const }),
+      },
+    });
+  }
+
+  /** Home "Popular home cooks": followers first, then recipe volume (DESIGN §5.1). */
+  async popular() {
+    const [users, recipeCounts, followerCounts] = await Promise.all([
+      this.prisma.user.findMany({
+        select: { id: true, name: true, username: true, avatarUrl: true },
+      }),
+      this.prisma.recipe.groupBy({
+        by: ['userId'],
+        where: { deletedAt: null, visibility: 'PUBLIC' },
+        _count: { _all: true },
+      }),
+      this.prisma.follow.groupBy({
+        by: ['followingId'],
+        _count: { _all: true },
+      }),
+    ]);
+    const recipesByUser = new Map(recipeCounts.map((r) => [r.userId, r._count._all]));
+    const followersByUser = new Map(followerCounts.map((f) => [f.followingId, f._count._all]));
+    return users
+      .map((u) => ({
+        ...u,
+        recipesCount: recipesByUser.get(u.id) ?? 0,
+        followersCount: followersByUser.get(u.id) ?? 0,
+      }))
+      .filter((u) => u.recipesCount > 0 || u.followersCount > 0)
+      .sort((a, b) => b.followersCount - a.followersCount || b.recipesCount - a.recipesCount)
+      .slice(0, 6);
   }
 
   private async counts(userId: string): Promise<{ followersCount: number; followingCount: number }> {

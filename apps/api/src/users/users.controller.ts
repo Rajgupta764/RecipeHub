@@ -11,15 +11,18 @@ import {
   Param,
   Patch,
   Post,
+  Query,
   UploadedFile,
   UseInterceptors,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { ApiBearerAuth, ApiConsumes, ApiTags } from '@nestjs/swagger';
-import { Authenticate, CurrentUser } from '@nestjs/authentication';
+import { Authenticate, CurrentUser, Public } from '@nestjs/authentication';
 import { diskStorage } from 'multer';
 import type { Express } from 'express';
 import type { User } from '../auth/auth-types.js';
+import { RecipesService } from '../recipes/recipes.service.js';
+import { ListRecipesQueryDto } from '../recipes/dto/list-recipes.query.js';
 import { UpdateUserDto } from './dto/update-user.dto.js';
 import { UsersService } from './users.service.js';
 
@@ -36,7 +39,10 @@ const ALLOWED_IMAGE_TYPES: Record<string, string> = {
 @ApiBearerAuth()
 @Controller('users')
 export class UsersController {
-  constructor(private readonly users: UsersService) {}
+  constructor(
+    private readonly users: UsersService,
+    private readonly recipes: RecipesService,
+  ) {}
 
   // "me" routes first: ":username" would otherwise swallow them.
   @Get('me')
@@ -47,6 +53,19 @@ export class UsersController {
   @Patch('me')
   updateMe(@CurrentUser() user: User, @Body() dto: UpdateUserDto) {
     return this.users.updateMe(user.id, dto);
+  }
+
+  /** B7 — owner's recipes; `includePrivate=true` adds their private ones. */
+  @Get('me/recipes')
+  myRecipes(@CurrentUser() user: User, @Query() query: ListRecipesQueryDto) {
+    return this.recipes.myRecipes(user.id, query.includePrivate ?? false, query);
+  }
+
+  /** Home "Popular home cooks" (DESIGN §5.1). */
+  @Public()
+  @Get('popular')
+  popular() {
+    return this.users.popular();
   }
 
   @Post('me/avatar')
