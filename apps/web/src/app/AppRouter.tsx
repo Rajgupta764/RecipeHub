@@ -8,6 +8,9 @@ import { ProfilePage } from '../features/profile/ProfilePage';
 import { SearchPage } from '../features/search/SearchPage';
 import { LoginPage } from '../features/auth/LoginPage';
 import { RegisterPage } from '../features/auth/RegisterPage';
+import { CreateRecipePage, EditRecipePage } from '../features/recipes/RecipePages';
+import { RecipeDetailPage } from '../features/recipes/RecipeDetailPage';
+import { MyRecipesPage } from '../features/recipes/MyRecipesPage';
 
 const router = createBrowserRouter([
   {
@@ -16,6 +19,31 @@ const router = createBrowserRouter([
       { path: '/', element: <HomePage /> },
       { path: '/search', element: <SearchPage /> },
       { path: '/community', element: <CommunityPage /> },
+      { path: '/recipes/:slug', element: <RecipeDetailPage /> },
+      {
+        path: '/create',
+        element: (
+          <RequireAuth>
+            <CreateRecipePage />
+          </RequireAuth>
+        ),
+      },
+      {
+        path: '/recipes/:slug/edit',
+        element: (
+          <RequireAuth>
+            <EditRecipePage />
+          </RequireAuth>
+        ),
+      },
+      {
+        path: '/my-recipes',
+        element: (
+          <RequireAuth>
+            <MyRecipesPage />
+          </RequireAuth>
+        ),
+      },
       {
         path: '/planner',
         element: (

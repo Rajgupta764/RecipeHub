@@ -135,10 +135,10 @@ API base path: `/api/v1`. Auth header: `Authorization: Bearer <accessToken>` (ex
 | Validation | title 3–120; prep/cook 0–1440; servings 1–50; ≥ 1 ingredient; ≥ 1 instruction; ingredient quantity > 0 |
 
 **Acceptance criteria:**
-- [ ] Recipe created in a **transaction** (recipe + ingredients + instructions together)
-- [ ] Unknown free-text ingredient creates/links catalog entry with normalized name (or stores free-text — decided in SCHEMA)
-- [ ] `slug` auto-generated from title + uniqueness suffix
-- [ ] Only authenticated users can create
+- [x] Recipe created in a **transaction** (recipe + ingredients + instructions together)
+- [x] Unknown free-text ingredient creates/links catalog entry with normalized name (or stores free-text — decided in SCHEMA)
+- [x] `slug` auto-generated from title + uniqueness suffix
+- [x] Only authenticated users can create
 
 ### B2 · Edit recipe
 
@@ -149,9 +149,9 @@ API base path: `/api/v1`. Auth header: `Authorization: Bearer <accessToken>` (ex
 | Returns | Updated recipe |
 
 **Acceptance criteria:**
-- [ ] Non-owner receives `403`
-- [ ] Ingredients/instructions replaced atomically when provided (delete+recreate within transaction, or diff update)
-- [ ] `updatedAt` bumped
+- [x] Non-owner receives `403`
+- [x] Ingredients/instructions replaced atomically when provided (delete+recreate within transaction, or diff update)
+- [x] `updatedAt` bumped
 
 ### B3 · Delete recipe
 
@@ -161,8 +161,8 @@ API base path: `/api/v1`. Auth header: `Authorization: Bearer <accessToken>` (ex
 | Returns | `204` |
 
 **Acceptance criteria:**
-- [ ] Soft delete (`deletedAt` set) — excluded from all lists/search/detail
-- [ ] Owner only; comments/likes remain in DB (orphaned, acceptable in v1)
+- [x] Soft delete (`deletedAt` set) — excluded from all lists/search/detail
+- [x] Owner only; comments/likes remain in DB (orphaned, acceptable in v1)
 
 ### B4 · List recipes
 
@@ -172,9 +172,9 @@ API base path: `/api/v1`. Auth header: `Authorization: Bearer <accessToken>` (ex
 | Returns | `{ items: RecipeSummary[], meta: { page, limit, total, totalPages } }` |
 
 **Acceptance criteria:**
-- [ ] Only `PUBLIC`, non-deleted recipes
-- [ ] Default sort `newest`; `popular` = like count; `rating` = weighted average
-- [ ] Invalid page → clamped or `400`
+- [x] Only `PUBLIC`, non-deleted recipes
+- [x] Default sort `newest`; `popular` = like count; `rating` = weighted average
+- [x] Invalid page → clamped or `400`
 
 ### B5 · Recipe detail
 
@@ -184,7 +184,7 @@ API base path: `/api/v1`. Auth header: `Authorization: Bearer <accessToken>` (ex
 | Returns | Full recipe: author, ingredients (with names), instructions, rating summary, counts (likes, comments, favorites), `viewerHasLiked` etc. when authenticated |
 
 **Acceptance criteria:**
-- [ ] Private recipe → `404` for non-owner (not 403, to avoid existence leak — document choice)
+- [x] Private recipe → `404` for non-owner (not 403, to avoid existence leak — document choice)
 - [ ] Includes `match` block when requested via search context (P4)
 
 ### B6 · Visibility (public/private)

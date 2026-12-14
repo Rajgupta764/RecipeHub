@@ -1,4 +1,4 @@
-import { ChefHat, LogOut, Menu, Search, UserRound, X } from 'lucide-react';
+import { ChefHat, LogOut, Menu, NotebookPen, Search, UserRound, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../features/auth/authStore';
@@ -100,36 +100,51 @@ export function NavBar() {
           </Link>
 
           {status === 'authenticated' && user ? (
-            <div className="relative" ref={menuRef}>
-              <AvatarButton onClick={() => setMenuOpen((v) => !v)} />
-              {menuOpen && (
-                <div
-                  role="menu"
-                  className="absolute right-0 top-12 w-52 overflow-hidden rounded-xl border border-line bg-card shadow-soft"
-                >
-                  <div className="border-b border-line px-4 py-3">
-                    <p className="truncate text-sm font-semibold text-ink">{user.name}</p>
-                    <p className="truncate text-xs text-muted">@{user.username}</p>
+            <>
+              <Link to="/create" className="hidden sm:block">
+                <Button size="sm">
+                  <ChefHat className="h-4 w-4" aria-hidden /> Share Recipe
+                </Button>
+              </Link>
+              <div className="relative" ref={menuRef}>
+                <AvatarButton onClick={() => setMenuOpen((v) => !v)} />
+                {menuOpen && (
+                  <div
+                    role="menu"
+                    className="absolute right-0 top-12 w-52 overflow-hidden rounded-xl border border-line bg-card shadow-soft"
+                  >
+                    <div className="border-b border-line px-4 py-3">
+                      <p className="truncate text-sm font-semibold text-ink">{user.name}</p>
+                      <p className="truncate text-xs text-muted">@{user.username}</p>
+                    </div>
+                    <Link
+                      to={`/profile/${user.username}`}
+                      role="menuitem"
+                      onClick={() => setMenuOpen(false)}
+                      className="flex items-center gap-2 px-4 py-2.5 text-sm text-ink hover:bg-sage"
+                    >
+                      <UserRound className="h-4 w-4" aria-hidden /> Profile
+                    </Link>
+                    <Link
+                      to="/my-recipes"
+                      role="menuitem"
+                      onClick={() => setMenuOpen(false)}
+                      className="flex items-center gap-2 px-4 py-2.5 text-sm text-ink hover:bg-sage"
+                    >
+                      <NotebookPen className="h-4 w-4" aria-hidden /> My recipes
+                    </Link>
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={onLogout}
+                      className="flex w-full cursor-pointer items-center gap-2 px-4 py-2.5 text-sm text-terracotta hover:bg-sage"
+                    >
+                      <LogOut className="h-4 w-4" aria-hidden /> Log out
+                    </button>
                   </div>
-                  <Link
-                    to={`/profile/${user.username}`}
-                    role="menuitem"
-                    onClick={() => setMenuOpen(false)}
-                    className="flex items-center gap-2 px-4 py-2.5 text-sm text-ink hover:bg-sage"
-                  >
-                    <UserRound className="h-4 w-4" aria-hidden /> Profile
-                  </Link>
-                  <button
-                    type="button"
-                    role="menuitem"
-                    onClick={onLogout}
-                    className="flex w-full cursor-pointer items-center gap-2 px-4 py-2.5 text-sm text-terracotta hover:bg-sage"
-                  >
-                    <LogOut className="h-4 w-4" aria-hidden /> Log out
-                  </button>
-                </div>
-              )}
-            </div>
+                )}
+              </div>
+            </>
           ) : (
             <>
               <Link to="/login" className="hidden sm:block">
@@ -166,6 +181,11 @@ export function NavBar() {
           <div className="mt-4 flex gap-2 px-2">
             {status === 'authenticated' && user ? (
               <>
+                <Link to="/create" onClick={() => setOpen(false)} className="flex-1">
+                  <Button size="sm" className="w-full">
+                    <ChefHat className="h-4 w-4" aria-hidden /> Share Recipe
+                  </Button>
+                </Link>
                 <Link
                   to={`/profile/${user.username}`}
                   onClick={() => setOpen(false)}
@@ -173,6 +193,11 @@ export function NavBar() {
                 >
                   <Button variant="outline" size="sm" className="w-full">
                     Profile
+                  </Button>
+                </Link>
+                <Link to="/my-recipes" onClick={() => setOpen(false)} className="flex-1">
+                  <Button variant="ghost" size="sm" className="w-full">
+                    My recipes
                   </Button>
                 </Link>
                 <Button

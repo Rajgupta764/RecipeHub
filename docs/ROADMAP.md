@@ -97,24 +97,26 @@ Docs ──► Scaffold ──► Auth ──► Recipes ──► Search ──
 
 ---
 
-### Phase 3 — Recipe CRUD & Images
+### Phase 3 — Recipe CRUD & Images ✅
 
 **Order:** catalog tables (categories, cuisines, ingredients) → recipe model → recipes module → seed skeleton → frontend.
 
-| # | Task | Covers |
-|---|---|---|
-| 3.1 | Prisma models: `Category`, `Cuisine`, `Ingredient`, `IngredientAlias`, `Recipe`, `RecipeIngredient`, `Instruction` | SCHEMA 4.3–4.9 |
-| 3.2 | Migration + seed: categories, cuisines, ≥ 150 ingredients + aliases | C5, SCHEMA 9 |
-| 3.3 | `RecipesModule`: create (transaction, slug gen), update (owner-only), soft-delete | B1–B3, FR-2.1–2.5, 2.8 |
-| 3.4 | List endpoint: pagination, sort (newest/popular/rating), visibility filter | B4, FR-2.6, G1 |
-| 3.5 | Detail by slug: full payload + viewer flags | B5 |
-| 3.6 | My-recipes endpoint (public + private) | B7 |
-| 3.7 | Cover image signed upload | FR-2.9 |
-| 3.8 | Ingredients typeahead `GET /ingredients?q=` | C5 |
-| 3.9 | Tests: ownership 403, transaction rollback, slug uniqueness, pagination | NFR-9 |
-| 3.10 | Frontend: **Home/Discover first** (editorial hero, sections — DESIGN §5.1), then recipe list, detail page, create/edit form (dynamic ingredient rows + instruction steps), my-recipes, private badge — all per [DESIGN.md](DESIGN.md) | |
+| # | Task | Covers | Status |
+|---|---|---|---|
+| 3.1 | Prisma models: `Category`, `Cuisine`, `Ingredient`, `IngredientAlias`, `Recipe`, `RecipeIngredient`, `Instruction` | SCHEMA 4.3–4.9 | ✅ |
+| 3.2 | Migration + seed: categories, cuisines, ≥ 150 ingredients + aliases | C5, SCHEMA 9 | ✅ (183 ingredients + 154 aliases, 6 demo recipes) |
+| 3.3 | `RecipesModule`: create (transaction, slug gen), update (owner-only), soft-delete | B1–B3, FR-2.1–2.5, 2.8 | ✅ |
+| 3.4 | List endpoint: pagination, sort (newest/popular/rating), visibility filter | B4, FR-2.6, G1 | ✅ |
+| 3.5 | Detail by slug: full payload + viewer flags | B5 | ✅ |
+| 3.6 | My-recipes endpoint (public + private) | B7 | ✅ |
+| 3.7 | Cover image signed upload | FR-2.9 | ✅ (local `/uploads/covers/`, same pattern as avatars) |
+| 3.8 | Ingredients typeahead `GET /ingredients?q=` | C5 | ✅ (name + alias matches) |
+| 3.9 | Tests: ownership 403, transaction rollback, slug uniqueness, pagination | NFR-9 | ✅ (26 unit + 24 e2e) |
+| 3.10 | Frontend: **Home/Discover first** (editorial hero, sections — DESIGN §5.1), then recipe list, detail page, create/edit form (dynamic ingredient rows + instruction steps), my-recipes, private badge — all per [DESIGN.md](DESIGN.md) | | ✅ |
 
 **DoD:** logged-in user creates a recipe with photo + 5 ingredients + 4 steps; second user sees it in list; only author can edit; private recipe hidden from second user.
+
+**Status: ✅ passed** — 36/36 DoD checks (`dod3-test.mjs`: 2 cookie-jar "browsers"), quality gate green (lint, typecheck, 26 unit, 24 e2e), SPA routes verified live. *(Committed as Commits 3–4: backend `9c5b8b1`, frontend + docs.)*
 
 ---
 
@@ -280,13 +282,12 @@ A phase is "done" when:
 | 0 — Documentation | ✅ complete |
 | 1 — Scaffold & infrastructure | ✅ complete (commit `ab1f372`) |
 | 2 — Authentication & profiles | ✅ complete (DoD 16/16, gate green, Commit 2) |
-| 3 — Recipe CRUD & images | ⬜ **next** |
+| 3 — Recipe CRUD & images | ✅ complete (DoD 36/36, gate green, Commits 3–4) |
 
-**Next up (Phase 3):**
-1. Catalog tables (categories, cuisines, ingredients) + recipe model → migration.
-2. `RecipesModule` CRUD (transactional create, slug generation, owner-only edit/delete).
-3. Cover-image upload (reuse the `/uploads/` stub pattern from avatars).
-4. Seed skeleton (categories/cuisines/ingredients) + recipe list/detail frontend.
+**Next up (Phase 4 — Smart Ingredient Search):**
+1. Match calculator service (pure fn): percent, matched, missing, staple handling.
+2. Search endpoint + ranking over recipe ingredients (exact → alias → trigram).
+3. "What's in My Kitchen?" frontend — ingredient chips, filters, match badges (DESIGN §5.2).
 
 ---
 

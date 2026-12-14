@@ -1,0 +1,440 @@
+import { useMutation, useQuery } from '@tanstack/react-query';
+import {
+  Check,
+  ChevronLeft,
+  ChevronRight,
+  Clock,
+  Heart,
+  Link2,
+  ListPlus,
+  Share2,
+  Timer,
+  Utensils,
+  UserCheck,
+  UserPlus,
+  Leaf,
+} from 'lucide-react';
+import { useState } from 'react';
+import { Link, useParams } from 'react-router-dom';
+import { useAuth } from '../auth/authStore';
+import { Button } from '../../components/ui/Button';
+import { EmptyState } from '../../components/ui/EmptyState';
+import { RatingStars } from '../../components/ui/RatingStars';
+import { Skeleton } from '../../components/ui/Skeleton';
+import { api } from '../../lib/api';
+import { fetchRecipe, type RecipeDetail } from '../../lib/recipes';
+
+function scaleQuantity(quantity: number, factor: number): string {
+  const scaled = quantity * factor;
+  if (Number.isInteger(scaled)) return String(scaled);
+  const rounded = Math.round(scaled * 10) / 10;
+  return String(rounded);
+}
+
+function initials(name: string): string {
+  return name
+    .split(/\s+/)
+    .map((part) => part[0])
+    .filter(Boolean)
+    .slice(0, 2)
+    .join('')
+    .toUpperCase();
+}
+
+function FollowButton({
+  recipe,
+  onFollowChange,
+}: {
+  recipe: RecipeDetail;
+  onFollowChange: (following: boolean) => void;
+}) {
+  const status = useAuth((s) => s.status);
+  const [following, setFollowing] = useState(recipe.isFollowingAuthor ?? false);
+
+  const mutation = useMutation({
+    mutationFn: async (next: boolean) => {
+      const res = next
+        ? await api.post<{ following: boolean }>(`/users/${recipe.author.id}/follow`)
+        : await api.delete<{ following: boolean }>(`/users/${recipe.author.id}/follow`);
+      return res.data.following;
+    },
+    onSuccess: (next) => {
+      setFollowing(next);
+      onFollowChange(next);
+    },
+  });
+
+  if (recipe.isOwner) return null;
+  if (status === 'anonymous') {
+    return (
+      <Link to="/login">
+        <Button size="sm" variant="outline">
+          <UserPlus className="h-4 w-4" aria-hidden /> Follow
+        </Button>
+      </Link>
+    );
+  }
+
+  return (
+    <Button
+      size="sm"
+      variant={following ? 'ghost' : 'outline'}
+      loading={mutation.isPending}
+      onClick={() => mutation.mutate(!following)}
+    >
+      {following ? (
+        <>
+          <UserCheck className="h-4 w-4" aria-hidden /> Following
+        </>
+      ) : (
+        <>
+          <UserPlus className="h-4 w-4" aria-hidden /> Follow
+        </>
+      )}
+    </Button>
+  );
+}
+
+export function RecipeDetailPage() {
+  const { slug } = useParams<{ slug: string }>();
+  const [servings, setServings] = useState<number | null>(null);
+  const [checked, setChecked] = useState<Set<number>>(new Set());
+  const [saved, setSaved] = useState(false);
+  const [copied, setCopied] = useState(false);
+
+  const detailQuery = useQuery({
+    queryKey: ['recipe', slug],
+    queryFn: () => fetchRecipe(slug!),
+    enabled: !!slug,
+  });
+
+  const recipe = detailQuery.data;
+  const factor = recipe && servings ? servings / recipe.servings : 1;
+
+  if (detailQuery.isLoading) {
+    return (
+      <div className="container-page section space-y-6">
+        <Skeleton className="h-[420px] w-full rounded-panel" />
+        <Skeleton className="h-10 w-2/3" />
+        <Skeleton className="h-5 w-1/2" />
+        <div className="grid gap-6 lg:grid-cols-3">
+          <Skeleton className="h-72 lg:col-span-2" />
+          <Skeleton className="h-72" />
+        </div>
+      </div>
+    );
+  }
+
+  if (detailQuery.isError || !recipe) {
+    return (
+      <div className="container-page section">
+        <EmptyState
+          icon={<Utensils className="h-12 w-12" />}
+          title="Recipe not found"
+          description="This recipe may have been removed, or the link is wrong."
+        />
+        <div className="mt-6 text-center">
+          <Link to="/" className="text-sm font-semibold text-forest hover:underline">
+            Back to Discover
+          </Link>
+        </div>
+      </div>
+    );
+  }
+
+  const baseServings = recipe.servings;
+  const currentServings = servings ?? baseServings;
+
+  const toggleChecked = (index: number) => {
+    setChecked((prev) => {
+      const next = new Set(prev);
+      if (next.has(index)) next.delete(index);
+      else next.add(index);
+      return next;
+    });
+  };
+
+  const onShare = async () => {
+    const url = window.location.href;
+    try {
+      if (navigator.share) {
+        await navigator.share({ title: recipe.title, url });
+        return;
+      }
+      await navigator.clipboard.writeText(url);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch {
+      // User dismissed the share sheet — nothing to do.
+    }
+  };
+
+  return (
+    <div className="container-page section">
+      {/* Hero — DESIGN §5.3 */}
+      <div className="relative h-[360px] overflow-hidden rounded-panel bg-sage lg:h-[480px]">
+        {recipe.coverImageUrl ? (
+          <img
+            src={recipe.coverImageUrl}
+            alt={recipe.title}
+            className="h-full w-full object-cover"
+          />
+        ) : (
+          <div className="flex h-full items-center justify-center text-muted">No photo yet</div>
+        )}
+
+        {recipe.visibility === 'PRIVATE' && (
+          <span className="absolute left-4 top-4 rounded-full bg-forest px-4 py-1.5 text-xs font-semibold uppercase tracking-wide text-cream">
+            Private
+          </span>
+        )}
+
+        <div className="absolute right-4 top-4 flex gap-2">
+          <button
+            type="button"
+            aria-label={saved ? 'Remove from saved' : 'Save recipe'}
+            aria-pressed={saved}
+            onClick={() => setSaved((v) => !v)}
+            className="cursor-pointer rounded-full bg-card p-2.5 text-ink shadow-soft transition-colors hover:bg-sage"
+          >
+            <Heart className={`h-5 w-5 ${saved ? 'fill-terracotta text-terracotta' : ''}`} aria-hidden />
+          </button>
+          <button
+            type="button"
+            aria-label="Share recipe"
+            onClick={() => void onShare()}
+            className="cursor-pointer rounded-full bg-card p-2.5 text-ink shadow-soft transition-colors hover:bg-sage"
+          >
+            {copied ? (
+              <Check className="h-5 w-5 text-forest" aria-hidden />
+            ) : (
+              <Share2 className="h-5 w-5" aria-hidden />
+            )}
+          </button>
+        </div>
+      </div>
+
+      {/* Header block */}
+      <header className="mt-8 max-w-3xl">
+        <p className="eyebrow">
+          {recipe.category.name} · {recipe.cuisine.name}
+          {recipe.isVeg && (
+            <span className="ml-2 inline-flex items-center gap-1 text-veg">
+              <Leaf className="h-3 w-3" aria-hidden /> Veg
+            </span>
+          )}
+        </p>
+        <h1 className="mt-3 font-heading text-4xl font-semibold leading-tight text-ink lg:text-5xl">
+          {recipe.title}
+        </h1>
+        <p className="mt-4 text-base leading-relaxed text-muted">{recipe.description}</p>
+
+        <div className="mt-6 flex flex-wrap items-center gap-4">
+          {/* Creator */}
+          <div className="flex items-center gap-3">
+            <Link
+              to={`/profile/${recipe.author.username}`}
+              className="flex items-center gap-3"
+              aria-label={`${recipe.author.name}'s profile`}
+            >
+              {recipe.author.avatarUrl ? (
+                <img
+                  src={recipe.author.avatarUrl}
+                  alt=""
+                  className="h-11 w-11 rounded-full object-cover ring-2 ring-sage"
+                />
+              ) : (
+                <span className="flex h-11 w-11 items-center justify-center rounded-full bg-forest font-semibold text-cream ring-2 ring-sage">
+                  {initials(recipe.author.name)}
+                </span>
+              )}
+              <span className="font-semibold text-ink">{recipe.author.name}</span>
+            </Link>
+            <FollowButton recipe={recipe} onFollowChange={() => undefined} />
+          </div>
+
+          <span className="hidden h-6 w-px bg-line sm:block" aria-hidden />
+
+          <div className="flex items-center gap-2">
+            <RatingStars value={recipe.ratingAvg} size="sm" />
+            <span className="text-sm text-muted">({recipe.ratingCount})</span>
+          </div>
+        </div>
+
+        {/* Meta row + serving adjuster */}
+        <div className="mt-6 flex flex-wrap items-center gap-x-6 gap-y-3 border-y border-line py-4 text-sm text-ink">
+          <span className="flex items-center gap-2">
+            <Timer className="h-4 w-4 text-terracotta" aria-hidden />
+            <strong>{recipe.prepTimeMin}</strong> min prep
+          </span>
+          <span className="flex items-center gap-2">
+            <Clock className="h-4 w-4 text-terracotta" aria-hidden />
+            <strong>{recipe.cookTimeMin}</strong> min cook
+          </span>
+          <span className="flex items-center gap-2">
+            <Utensils className="h-4 w-4 text-terracotta" aria-hidden />
+            Servings
+          </span>
+          <span className="flex items-center gap-1 rounded-full border border-line bg-card px-1 py-0.5">
+            <button
+              type="button"
+              aria-label="Fewer servings"
+              disabled={currentServings <= 1}
+              onClick={() => setServings(Math.max(1, currentServings - 1))}
+              className="cursor-pointer rounded-full p-1 text-ink hover:bg-sage disabled:cursor-not-allowed disabled:opacity-40"
+            >
+              <ChevronLeft className="h-4 w-4" aria-hidden />
+            </button>
+            <strong className="min-w-6 text-center">{currentServings}</strong>
+            <button
+              type="button"
+              aria-label="More servings"
+              disabled={currentServings >= 50}
+              onClick={() => setServings(Math.min(50, currentServings + 1))}
+              className="cursor-pointer rounded-full p-1 text-ink hover:bg-sage disabled:cursor-not-allowed disabled:opacity-40"
+            >
+              <ChevronRight className="h-4 w-4" aria-hidden />
+            </button>
+          </span>
+          {servings !== null && servings !== baseServings && (
+            <button
+              type="button"
+              onClick={() => setServings(null)}
+              className="cursor-pointer text-xs font-semibold text-terracotta hover:underline"
+            >
+              Reset to {baseServings}
+            </button>
+          )}
+        </div>
+      </header>
+
+      {/* Two-column — DESIGN §5.3 */}
+      <div className="mt-10 grid gap-8 lg:grid-cols-3">
+        <div className="space-y-8 lg:col-span-2">
+          {/* Ingredients checklist */}
+          <section className="rounded-panel border border-line bg-card p-6">
+            <div className="flex items-baseline justify-between gap-4">
+              <h2 className="font-heading text-2xl font-semibold text-ink">Ingredients</h2>
+              <span className="text-sm text-muted">for {currentServings} serving{currentServings === 1 ? '' : 's'}</span>
+            </div>
+            <ul className="mt-5 divide-y divide-line">
+              {recipe.ingredients.map((row, index) => (
+                <li key={row.id}>
+                  <label className="flex cursor-pointer items-center gap-3 py-3">
+                    <input
+                      type="checkbox"
+                      checked={checked.has(index)}
+                      onChange={() => toggleChecked(index)}
+                      className="h-4 w-4 shrink-0 cursor-pointer accent-forest"
+                    />
+                    <span
+                      className={`min-w-0 flex-1 text-sm ${
+                        checked.has(index) ? 'text-muted line-through' : 'text-ink'
+                      }`}
+                    >
+                      <strong className="font-semibold">
+                        {scaleQuantity(row.quantity, factor)}
+                        {row.unit !== 'to-taste' && (
+                          <span className="font-normal text-muted"> {row.unit}</span>
+                        )}
+                      </strong>{' '}
+                      {row.name}
+                      {row.isOptional && (
+                        <span className="ml-1 text-xs text-muted">(optional)</span>
+                      )}
+                    </span>
+                    <span
+                      className={`h-2.5 w-2.5 shrink-0 rounded-full ${
+                        row.isStaple ? 'bg-sage' : 'bg-veg'
+                      }`}
+                      aria-hidden
+                    />
+                  </label>
+                </li>
+              ))}
+            </ul>
+          </section>
+
+          {/* Instructions */}
+          <section>
+            <h2 className="font-heading text-2xl font-semibold text-ink">Instructions</h2>
+            <ol className="mt-5 space-y-6">
+              {recipe.instructions.map((step) => (
+                <li key={step.stepNumber} className="flex gap-4">
+                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-forest font-semibold text-cream">
+                    {step.stepNumber}
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <p className="leading-relaxed text-ink">{step.text}</p>
+                    {step.imageUrl && (
+                      <img
+                        src={step.imageUrl}
+                        alt={`Step ${step.stepNumber}`}
+                        className="mt-3 max-h-72 w-full rounded-xl object-cover"
+                      />
+                    )}
+                  </div>
+                </li>
+              ))}
+            </ol>
+          </section>
+        </div>
+
+        {/* Right sticky rail */}
+        <aside className="lg:sticky lg:top-24 lg:h-fit lg:space-y-4">
+          <div className="rounded-panel border border-line bg-card p-5">
+            <div className="flex gap-2">
+              <Button
+                variant="outline"
+                className="flex-1"
+                onClick={() => setSaved((v) => !v)}
+                aria-pressed={saved}
+              >
+                <Heart className={`h-4 w-4 ${saved ? 'fill-terracotta text-terracotta' : ''}`} aria-hidden />
+                {saved ? 'Saved' : 'Save'}
+              </Button>
+              <Button variant="ghost" onClick={() => void onShare()} aria-label="Share recipe">
+                {copied ? <Check className="h-4 w-4 text-forest" aria-hidden /> : <Share2 className="h-4 w-4" aria-hidden />}
+                {copied ? 'Copied' : 'Share'}
+              </Button>
+            </div>
+          </div>
+
+          <div className="rounded-panel bg-sage p-5">
+            <p className="text-xs font-semibold uppercase tracking-[0.08em] text-forest">
+              Nutrition info
+            </p>
+            <p className="mt-2 text-sm text-muted">Coming soon — detailed macros land in Phase 8.</p>
+          </div>
+
+          <div className="rounded-panel border-2 border-terracotta/40 p-5 text-center">
+            <p className="font-heading text-lg font-semibold text-ink">I Tried This</p>
+            <p className="mt-1 text-sm text-muted">Share a photo of your attempt.</p>
+            <Button variant="accent" size="sm" className="mt-3" disabled>
+              Coming soon
+            </Button>
+          </div>
+
+          <Button variant="outline" className="w-full" disabled>
+            <ListPlus className="h-4 w-4" aria-hidden /> Add to grocery list
+          </Button>
+          <p className="text-center text-xs text-muted">Grocery lists arrive with Meal Planner.</p>
+        </aside>
+      </div>
+
+      {/* Owner edit affordance */}
+      {recipe.isOwner && (
+        <div className="mt-10 flex justify-end gap-3 border-t border-line pt-6">
+          <Link to={`/recipes/${recipe.slug}/edit`}>
+            <Button variant="outline">Edit recipe</Button>
+          </Link>
+        </div>
+      )}
+
+      <div className="mt-8 flex items-center gap-2 text-xs text-muted" aria-hidden>
+        <Link2 className="h-3.5 w-3.5" />
+        <span>/recipes/{recipe.slug}</span>
+      </div>
+    </div>
+  );
+}
