@@ -162,20 +162,22 @@ Docs ──► Scaffold ──► Auth ──► Recipes ──► Search ──
 
 ---
 
-### Phase 6 — Meal Planner + Grocery List
+### Phase 6 — Meal Planner + Grocery List ★ ✅
 
-| # | Task | Covers |
-|---|---|---|
-| 6.1 | Prisma: `MealPlan`, `MealEntry`, `GroceryList`, `GroceryItem` | SCHEMA 4.16–4.19 |
-| 6.2 | Meal plan auto-create/get for `weekStart` (Monday normalize) | E1, FR-5.1 |
-| 6.3 | Entry upsert (`PUT`), delete, complete toggle + unique (plan,date,slot) | E2–E3, FR-5.2–5.5 |
-| 6.4 | History list (12 weeks) | E4, FR-5.6 |
-| 6.5 | Grocery generation service: scale by servings → group → unit-merge map → transactional replace | F1–F2, FR-6.1–6.2, 6.6 |
-| 6.6 | Item check/uncheck, manual add/remove (preserve MANUAL on regen) | F3, FR-6.3–6.5 |
-| 6.7 | Unit tests: unit merge (500g+500g→1kg), incompatible units stay split, serving scaling math | NFR-9 |
-| 6.8 | Frontend: week grid (7×3), recipe picker modal (click-to-add), servings control, complete checkbox; grocery checklist with progress bar — per [DESIGN.md §5.5](DESIGN.md); DnD = P8 only | E, F UI |
+| # | Task | Covers | Status |
+|---|---|---|---|
+| 6.1 | Prisma: `MealPlan`, `MealEntry`, `GroceryList`, `GroceryItem` | SCHEMA 4.16–4.19 | ✅ migration `20261215080319_meal_planner` + enums `MealSlot`, `GroceryItemSource` |
+| 6.2 | Meal plan auto-create/get for `weekStart` (Monday normalize) | E1, FR-5.1 | ✅ `src/common/week.ts` UTC date-only helpers; GET/POST both get-or-create |
+| 6.3 | Entry upsert (`PUT`), delete, complete toggle + unique (plan,date,slot) | E2–E3, FR-5.2–5.5 | ✅ compound unique `mealPlanId_date_slot`; in-week `400`, recipe visibility `404`, servings 1–20 `422`, owner `403` |
+| 6.4 | History list (12 weeks) | E4, FR-5.6 | ✅ `GET /meal-plans` → summaries with entry/completed counts |
+| 6.5 | Grocery generation service: scale by servings → group → unit-merge map → transactional replace | F1–F2, FR-6.1–6.2, 6.6 | ✅ `grocery/unit-merge.ts` (families mass/volume/us/count/free), friendly display (kg/l/cup/tbsp/tsp), MANUAL rows kept, origins computed at read time |
+| 6.6 | Item check/uncheck, manual add/remove (preserve MANUAL on regen) | F3, FR-6.3–6.5 | ✅ `PATCH /grocery-items/:id`, manual add/delete, `GET ?weekStart=` `404` when not generated |
+| 6.7 | Unit tests: unit merge (500g+500g→1kg), incompatible units stay split, serving scaling math | NFR-9 | ✅ 16 new unit (`week.spec.ts`, `unit-merge.spec.ts` — 87 total) + 26 planner e2e (91 total) |
+| 6.8 | Frontend: week grid (7×3), recipe picker modal (click-to-add), servings control, complete checkbox; grocery checklist with progress bar — per [DESIGN.md §5.5](DESIGN.md); DnD = P8 only | E, F UI | ✅ `PlannerPage` (desktop grid + mobile day cards), `RecipePicker` (Search\|Favorites), servings stepper, grocery sidebar w/ terracotta progress bar, `lib/planner.ts` |
 
 **DoD:** plan 3 days of meals → generate list → quantities correct (verified by hand) → checks persist → regenerate keeps manual items.
+
+**Status: ✅ passed** — 37/37 checks (`apps/api/dod6-test.mjs`: Flour 700 g = 250+250+200 hand-verified, Sugar 2 tbsp; regen keeps MANUAL Olive Oil), gate green (lint, typecheck, 87 unit, 91 e2e). *(Commit 7.)*
 
 ---
 
@@ -289,11 +291,12 @@ A phase is "done" when:
 | 3 — Recipe CRUD & images | ✅ complete (DoD 36/36, gate green, Commits 3–4) |
 | 4 — Smart ingredient search | ✅ complete (DoD 36/36, gate green, Commit 5) |
 | 5 — Social Features | ✅ complete (DoD 31/31, gate green, Commit 6) |
+| 6 — Meal Planner + Grocery List | ✅ complete (DoD 37/37, gate green, Commit 7) |
 
-**Next up (Phase 6 — Meal Planner + Grocery List):**
-1. Prisma `MealPlan` + `MealPlanEntry` (unique per plan/date/slot) and Monday week-start normalization.
-2. Plan endpoints: get/create week, entry upsert/replace/delete/complete toggle, 12-week history; grocery aggregation with quantity math (verified by hand).
-3. Frontend: week grid (7×3), recipe picker modal, servings control, grocery checklist with progress bar (DESIGN §5.5).
+**Next up (Phase 7 — Polish, Seed, Test, Deploy):**
+1. Full seed script (SCHEMA §9 counts) + home feed/empty states/loading skeletons.
+2. Error-handling pass (401 interceptor, toasts, 404 pages), responsive pass at 375/768/1440, DESIGN §11 QA checklist.
+3. Backend coverage ≥ 60%, security review, deploy (Render + Vercel + managed Postgres), demo rehearsal.
 
 ---
 

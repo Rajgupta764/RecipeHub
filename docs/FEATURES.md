@@ -359,33 +359,50 @@ Each result card shows: `4/5 ingredients · 80%`, missing chips (`needs: paneer,
 
 ---
 
-## Group E — Weekly Meal Planner *(Phase 6)*
+## Group E — Weekly Meal Planner *(Phase 6)* ✅
 
 ### E1 · Get/create week plan
 
 | | |
 |---|---|
 | Endpoint | `GET /api/v1/meal-plans?weekStart=2026-12-14` · `POST /api/v1/meal-plans` `{ weekStart }` |
-| **Acceptance:** `weekStart` normalized to Monday; auto-create on first access (or explicit POST — pick auto-create for UX); plan scoped to owner. |
+| Returns | `{ id, weekStart, entries: [{ id, date, slot, recipeId, servings, completed, recipe }] }` |
+
+**Acceptance:**
+- [x] `weekStart` normalized to Monday (any day of that week maps to it)
+- [x] Auto-create on first access; explicit POST has the same get-or-create semantics
+- [x] Plan scoped to owner (per-user unique on `userId + weekStart`)
 
 ### E2 · Add / replace meal entry
 
 | | |
 |---|---|
-| Endpoint | `PUT /api/v1/meal-plans/:id/entries` `{ date, slot: BREAKFAST|LUNCH|DINNER, recipeId, servings }` |
-| **Acceptance:** `PUT` upserts — existing (date, slot) replaced; date must fall within plan week; recipe must be visible to user (public or own); servings 1–20. |
+| Endpoint | `PUT /api/v1/meal-plans/:id/entries` `{ date, slot: BREAKFAST\|LUNCH\|DINNER, recipeId, servings }` |
+| Returns | `200` → `{ entry }` |
+
+**Acceptance:**
+- [x] `PUT` upserts — existing (date, slot) cell replaced in place, never duplicated
+- [x] Date must fall within the plan week (`400` otherwise)
+- [x] Recipe must be visible to user — public or own (`404` for unknown/other's private)
+- [x] Servings 1–20 (`422` outside range); unknown slot → `422`
 
 ### E3 · Remove / complete
 
 | | |
 |---|---|
 | Endpoint | `DELETE /api/v1/meal-plans/:id/entries?date=&slot=` · `PATCH .../entries/complete` `{ date, slot, completed: true }` |
-| **Acceptance:** completed entries visually checked in grid; state persists across sessions. |
+| Returns | `204` (idempotent) · `200` → `{ entry }` |
+
+**Acceptance:**
+- [x] Completed entries visually checked in grid (forest check + reduced opacity)
+- [x] State persists across sessions (stored on the entry row)
+- [x] Missing cell → `404` on complete; delete of missing cell still `204`
 
 ### E4 · History
 
-`GET /api/v1/meal-plans` returns past weeks (latest 12).  
-**Acceptance:** clicking a past week opens read-only grid with re-plan option.
+`GET /api/v1/meal-plans` returns past weeks (latest 12) as `{ id, weekStart, entryCount, completedCount }`.
+**Acceptance:**
+- [x] Clicking a past week in the "Recent plans" selector opens that week's grid for re-plan
 
 **Planner UI shape (grid):**
 
@@ -393,18 +410,27 @@ Each result card shows: `4/5 ingredients · 80%`, missing chips (`needs: paneer,
 |---|---|---|---|
 | Mon 14 | [recipe] ×2 | — | [recipe] ×4 |
 
-Each cell: recipe thumbnail, servings, replace/remove/complete actions.
+**Acceptance (UI):**
+- [x] 7×3 grid (desktop) / stacked day cards (mobile) — DESIGN §5.5
+- [x] Each cell: recipe thumbnail, servings stepper (×N, 1–20), replace/remove/complete actions
+- [x] Empty cell → dashed "+ Add" opens recipe picker modal (Search | Favorites tabs)
+- [x] Empty week → "Plan your first meal" CTA
 
 ---
 
-## Group F — Automatic Grocery List *(Phase 6)*
+## Group F — Automatic Grocery List *(Phase 6)* ✅
 
 ### F1 · Generate from meal plan
 
 | | |
 |---|---|
 | Endpoint | `POST /api/v1/grocery-lists/from-plan` `{ mealPlanId }` |
-| **Acceptance:** runs in a transaction; scales each ingredient quantity by `entry.servings / recipe.servings`; aggregates by `ingredientId`; creates one `GroceryList` for that week; replacing regenerates (old items removed). |
+| Returns | `201` → `{ id, weekStart, mealPlanId, items: [...] }` |
+
+**Acceptance:**
+- [x] Runs in a transaction; scales each ingredient quantity by `entry.servings / recipe.servings`
+- [x] Aggregates by `ingredientId`; one `GroceryList` per (user, week)
+- [x] Regeneration replaces old GENERATED rows (positions re-sequenced from 0); owner-only (`403`)
 
 ### F2 · Aggregation & unit merging
 
@@ -414,14 +440,24 @@ g  ↔ kg   (1000)      ml ↔ L (1000)      tsp ↔ tbsp (×3) — fixed conver
 incompatible units for same ingredient → keep as separate lines (no silent guessing)
 ```
 
-**Acceptance:** 500 g + 500 g → 1 kg (or 1000 g, pick display rule: keep base unit, show friendly label); mixed "2 cups + 300 ml" remains two lines.
+**Acceptance:**
+- [x] 500 g + 500 g → 1 kg (friendly display: base unit until ≥1000, then kg/l; us units step tsp→tbsp→cup)
+- [x] Mixed "2 cups + 300 ml" remains two lines
+- [x] Different ingredients never merge; quantities rounded to 2 dp
 
 ### F3 · Check-off & manual items
 
 | | |
 |---|---|
 | Endpoints | `PATCH /api/v1/grocery-items/:id { checked }` · `POST /api/v1/grocery-lists/:id/items` `{ name, quantity, unit }` · `DELETE /api/v1/grocery-items/:id` · `GET /api/v1/grocery-lists?weekStart=` |
-| **Acceptance:** checks persist; manual items don't break regeneration (flag `isManual` — manual items preserved on regen, chosen behavior); progress bar `n/total` shown. |
+| Returns | `200 { id, checked }` · `201 { item }` · `204` · list or `404` (not generated yet) |
+
+**Acceptance:**
+- [x] Checks persist across requests; progress bar `n/total` shown (terracotta fill)
+- [x] Manual items (`source: MANUAL`) survive regeneration; GENERATED rows do not
+- [x] `GET ?weekStart=` returns `404` until generated (no auto-create)
+- [x] Each line shows originating recipes (FR-6.3, computed from the plan)
+- [x] Owner-only mutations (`403` for others)
 
 ---
 

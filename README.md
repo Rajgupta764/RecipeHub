@@ -42,11 +42,11 @@ Full details: **[docs/FEATURES.md](docs/FEATURES.md)**
 
 | Layer | Technology |
 |---|---|
-| Frontend | React 18 + Vite + TypeScript + Tailwind CSS + TanStack Query + Zustand |
+| Frontend | React 19 + Vite + TypeScript + Tailwind CSS + TanStack Query + Zustand |
 | Design system | "Harvest & Sage" — Playfair Display + DM Sans, forest/cream/terracotta ([docs/DESIGN.md](docs/DESIGN.md)) |
 | Backend | NestJS + TypeScript + REST + JWT |
 | Database | PostgreSQL + Prisma ORM |
-| Images | Cloudinary |
+| Images | Local disk `/uploads/…` (Cloudinary planned for deploy phase) |
 | Local infra | Docker Compose (PostgreSQL) |
 
 Full rationale: **[docs/TECH_STACK.md](docs/TECH_STACK.md)**
@@ -62,7 +62,7 @@ Full rationale: **[docs/TECH_STACK.md](docs/TECH_STACK.md)**
 | [docs/DESIGN.md](docs/DESIGN.md) | **Binding UI/UX design system** — palette, typography, page specs, component library, Tailwind tokens |
 | [docs/ROADMAP.md](docs/ROADMAP.md) | Phase-by-phase development plan, dependencies, definition of done |
 
-## Project Structure (planned)
+## Project Structure
 
 ```
 Final year project/
@@ -72,6 +72,7 @@ Final year project/
 │   ├── FEATURES.md
 │   ├── SCHEMA.md
 │   ├── TECH_STACK.md
+│   ├── DESIGN.md
 │   └── ROADMAP.md
 ├── apps/
 │   ├── api/                  # NestJS backend
@@ -85,12 +86,12 @@ Final year project/
 | Phase | Work | Status |
 |---|---|---|
 | 0 | Documentation | ✅ Done |
-| 1 | Monorepo scaffold + Prisma + Docker | ⬜ Not started |
-| 2 | Authentication & profiles | ⬜ Not started |
-| 3 | Recipe CRUD & image upload | ⬜ Not started |
-| 4 | Ingredient-based search & matching | ⬜ Not started |
-| 5 | Social features (like, comment, rating, follow) | ⬜ Not started |
-| 6 | Meal planner & grocery list | ⬜ Not started |
+| 1 | Monorepo scaffold + Prisma + Docker | ✅ Done (commit `ab1f372`) |
+| 2 | Authentication & profiles | ✅ Done (DoD 16/16) |
+| 3 | Recipe CRUD & image upload | ✅ Done (DoD 36/36) |
+| 4 | Ingredient-based search & matching | ✅ Done (DoD 36/36) |
+| 5 | Social features (like, comment, rating, follow) | ✅ Done (DoD 31/31) |
+| 6 | Meal planner & grocery list | ✅ Done (DoD 37/37) |
 | 7 | Polish, seed data, testing, deploy | ⬜ Not started |
 | 8 | Advanced / AI features (optional) | ⬜ Not started |
 

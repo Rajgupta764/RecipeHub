@@ -7,6 +7,8 @@ import { AppController } from './app.controller.js';
 import { AppService } from './app.service.js';
 import { AuthModule } from './auth/auth.module.js';
 import { HealthModule } from './health/health.module.js';
+import { GroceryModule } from './grocery/grocery.module.js';
+import { MealPlansModule } from './meal-plans/meal-plans.module.js';
 import { PrismaModule } from './prisma/prisma.module.js';
 import { RecipesModule } from './recipes/recipes.module.js';
 import { SearchModule } from './search/search.module.js';
@@ -38,6 +40,8 @@ import { UsersModule } from './users/users.module.js';
     RecipesModule,
     SearchModule,
     SocialModule,
+    MealPlansModule,
+    GroceryModule,
     HealthModule,
   ],
   controllers: [AppController],

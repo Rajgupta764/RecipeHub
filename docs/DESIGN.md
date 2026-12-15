@@ -151,6 +151,8 @@ Build order: **Home first**, then Search → Recipe Detail → Community → Pla
 | **I Tried gallery** | Grid of attempt photos (radius 12px) with author avatar overlay + note tooltip/card. |
 | **States** | Private → owner sees badge; non-owner 404 page (cream, Playfair "Recipe not found"). |
 
+> **Implemented (P5) notes:** avg + stars + count render; **per-star distribution bars are omitted** — no per-star count endpoint exists in the FEATURES D3 contract (only avg/count), so inventing one would contradict the API spec. Thread implements reply/edit/delete/report; **comment likes are omitted** (D2 contract lists reply/edit/delete/report only).
+
 ### 5.4 Community
 
 | Element | Spec |
@@ -170,6 +172,8 @@ Build order: **Home first**, then Search → Recipe Detail → Community → Pla
 | **Cell** | Empty: dashed `line` border, sage hover, centered "+ Add" → opens **recipe picker Modal** (search + favorites tabs). Filled: mini card (thumb 48px, recipe title body-sm, servings pill ×2), actions on hover: swap, complete ✓, remove. Completed: forest check + reduced opacity. |
 | **Grocery sidebar** | Right panel (or modal on mobile): checklist w/ progress bar (`6/14` terracotta fill), item rows (checkbox, qty bold, name, origin recipe muted), manual "+ Add item" row. Checked: muted + strikethrough. |
 | **Interaction** | **Click-to-add is the primary flow.** Drag-and-drop is an optional enhancement (P8, `@dnd-kit`) — design cells with `cursor-grab` affordance only if implemented. |
+
+> **Implemented (P6) notes:** mobile renders **stacked day cards** (always expanded) instead of a collapsible accordion; the grocery checklist **stacks below the grid on mobile** instead of opening as a modal. All other §5.5 elements (navigator, picker tabs, servings stepper, hover actions, terracotta progress bar, origins line) are built.
 | **Empty week** | Centered empty state + "Plan your first meal" CTA. |
 
 ### 5.6 User Profile
@@ -229,13 +233,13 @@ All components shared, Storybook-style documented in code (JSDoc), built in `app
 
 | # | Page | Depends on phase | Notes |
 |---|---|---|---|
-| 1 | **Home / Discover** | P3 (needs recipe data; can build with mock/seed early) | Establishes the full design language first — hero, sections, cards |
-| 2 | Auth pages (login/register) | P2 | Simple, but apply tokens from day one |
-| 3 | Smart Ingredient Search | P4 | Chip input + match badges |
-| 4 | Recipe Details (+ upload form) | P3 | Long-form editorial layout |
-| 5 | Community feed | P5 | |
-| 6 | Meal Planner + grocery | P6 | |
-| 7 | Profile | P2 (shell) → P5 (tabs filled) | |
+| 1 | **Home / Discover** | P3 (needs recipe data; can build with mock/seed early) | ✅ establishes the full design language first — hero, sections, cards |
+| 2 | Auth pages (login/register) | P2 | ✅ simple, tokens applied from day one |
+| 3 | Smart Ingredient Search | P4 | ✅ chip input + match badges |
+| 4 | Recipe Details (+ upload form) | P3 | ✅ long-form editorial layout (reviews/attempts added in P5) |
+| 5 | Community feed | P5 | ✅ Following/Discover + popular cooks rail |
+| 6 | Meal Planner + grocery | P6 | ✅ 7×3 grid, picker modal, grocery sidebar |
+| 7 | Profile | P2 (shell) → P5 (tabs filled) | ✅ recipes/saved/attempts tabs |
 
 Rule: **set up tokens + fonts + Button/Card primitives in Phase 1** before any page work (see ROADMAP P1).
 

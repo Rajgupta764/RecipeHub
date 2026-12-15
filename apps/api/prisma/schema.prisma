@@ -31,6 +31,17 @@ enum ReportStatus {
   DISMISSED
 }
 
+enum MealSlot {
+  BREAKFAST
+  LUNCH
+  DINNER
+}
+
+enum GroceryItemSource {
+  GENERATED
+  MANUAL
+}
+
 model User {
   id           String   @id @default(uuid())
   name         String   @db.VarChar(50)
@@ -54,6 +65,8 @@ model User {
   comments      Comment[]
   attempts      CookedAttempt[]
   reports       Report[]
+  mealPlans     MealPlan[]
+  groceryLists  GroceryList[]
 
   @@map("users")
 }
@@ -127,6 +140,7 @@ model Ingredient {
 
   aliases     IngredientAlias[]
   recipeLinks RecipeIngredient[]
+  groceryItems GroceryItem[]
 
   /// Trigram index for search fallback — declared so Prisma never drops it.
   @@index([name(ops: raw("gin_trgm_ops"))], type: Gin, map: "ingredients_name_trgm_idx")
@@ -177,6 +191,7 @@ model Recipe {
   ratings      Rating[]
   comments     Comment[]
   attempts     CookedAttempt[]
+  entries      MealEntry[]
 
   @@index([userId])
   @@index([visibility, deletedAt, createdAt])
@@ -317,4 +332,77 @@ model Report {
   @@unique([reporterId, targetType, targetId])
   @@index([status, createdAt])
   @@map("reports")
+}
+
+/// One plan per user per week; weekStart is always a Monday (app-normalized).
+model MealPlan {
+  id        String   @id @default(uuid())
+  userId    String   @map("user_id")
+  weekStart DateTime @map("week_start") @db.Date
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  user         User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  entries      MealEntry[]
+  groceryLists GroceryList[]
+
+  @@unique([userId, weekStart])
+  @@map("meal_plans")
+}
+
+/// One recipe per (plan, date, slot) — PUT upserts (FR-5.5 replace semantics).
+model MealEntry {
+  id         String     @id @default(uuid())
+  mealPlanId String     @map("meal_plan_id")
+  date       DateTime   @db.Date
+  slot       MealSlot
+  recipeId   String     @map("recipe_id")
+  servings   Int
+  completed  Boolean    @default(false)
+  createdAt  DateTime   @default(now()) @map("created_at")
+  updatedAt  DateTime   @updatedAt @map("updated_at")
+
+  mealPlan MealPlan @relation(fields: [mealPlanId], references: [id], onDelete: Cascade)
+  recipe   Recipe   @relation(fields: [recipeId], references: [id], onDelete: Restrict)
+
+  @@unique([mealPlanId, date, slot])
+  @@index([recipeId])
+  @@map("meal_entries")
+}
+
+/// One list per user per week; regeneration replaces GENERATED items only.
+model GroceryList {
+  id         String    @id @default(uuid())
+  userId     String    @map("user_id")
+  mealPlanId String?   @map("meal_plan_id")
+  weekStart  DateTime  @map("week_start") @db.Date
+  createdAt  DateTime  @default(now()) @map("created_at")
+  updatedAt  DateTime  @updatedAt @map("updated_at")
+
+  user     User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  mealPlan MealPlan?      @relation(fields: [mealPlanId], references: [id], onDelete: SetNull)
+  items    GroceryItem[]
+
+  @@unique([userId, weekStart])
+  @@map("grocery_lists")
+}
+
+model GroceryItem {
+  id            String            @id @default(uuid())
+  groceryListId String            @map("grocery_list_id")
+  ingredientId  String?           @map("ingredient_id")
+  name          String            @db.VarChar(60)
+  quantity      Decimal?          @db.Decimal(8, 2)
+  unit          String?           @db.VarChar(20)
+  source        GroceryItemSource @default(GENERATED)
+  checked       Boolean           @default(false)
+  position      Int               @default(0)
+  createdAt     DateTime          @default(now()) @map("created_at")
+  updatedAt     DateTime          @updatedAt @map("updated_at")
+
+  groceryList GroceryList @relation(fields: [groceryListId], references: [id], onDelete: Cascade)
+  ingredient  Ingredient? @relation(fields: [ingredientId], references: [id], onDelete: SetNull)
+
+  @@index([groceryListId, position])
+  @@map("grocery_items")
 }

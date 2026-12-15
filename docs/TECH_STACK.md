@@ -38,7 +38,7 @@
 
 ## 2. Frontend Decisions
 
-### 2.1 React 18 + Vite
+### 2.1 React 19 + Vite
 - **Why:** industry standard, huge hiring/ecosystem value for a final-year project, fast HMR with Vite.
 - **Rejected — CRA:** deprecated/unmaintained.
 - **Rejected — Next.js:** SSR adds deploy complexity; this app is an authenticated SPA — SSR buys little.
@@ -70,15 +70,16 @@
 apps/web/src/
 ├── app/                # router, providers, layout
 ├── features/
-│   ├── auth/
-│   ├── recipes/
+│   ├── auth/           # login, register
+│   ├── home/           # landing feed
+│   ├── community/      # following/discover feed (D5)
+│   ├── profile/        # profile page tabs
+│   ├── recipes/        # list/detail/form/reviews/attempts
 │   ├── search/         # What's in My Kitchen
-│   ├── social/
-│   ├── planner/
-│   └── grocery/
-├── components/         # shared UI (Button, Modal, Pagination…)
-├── lib/                # api client, query client, utils
-└── types/              # shared DTO types
+│   └── planner/        # weekly grid + grocery sidebar (P6)
+├── components/         # shared UI (Button, Modal, RecipeCard…)
+├── lib/                # api client, query client, typed fetchers (recipes, social, planner)
+└── assets/
 ```
 
 ---
@@ -129,17 +130,18 @@ Guards: global bearer guard (@Public() to opt out)
 apps/api/src/
 ├── main.ts                 # bootstrap, helmet, cors, swagger, throttler
 ├── app.module.ts
-├── common/                 # filters, pipes, guards, decorators
-├── modules/
-│   ├── auth/
-│   ├── users/
-│   ├── recipes/
-│   ├── ingredients/
-│   ├── search/
-│   ├── social/             # likes, comments, ratings, favorites, follows, attempts, reports
-│   ├── meal-plans/
-│   └── grocery/
-└── prisma/                 # PrismaService, seed.ts lives in prisma/
+├── app.controller.ts / app.service.ts
+├── common/                 # filters, pipes, guards, decorators, week helpers
+├── auth/
+├── users/
+├── recipes/                # recipe CRUD + catalog-facing endpoints
+├── search/                 # ingredient + text search
+├── social/                 # likes, comments, ratings, favorites, follows, attempts, reports, feed, notifications
+├── meal-plans/             # weekly plan + entries (P6)
+├── grocery/                # list generation, unit merge, check-off (P6)
+├── health/
+├── prisma/                 # PrismaService (seed lives in prisma/seed.mjs)
+└── generated/prisma/       # generated Prisma client (never edit by hand)
 ```
 
 ---
@@ -165,10 +167,10 @@ Full design: **[SCHEMA.md](SCHEMA.md)**.
 
 ## 5. Image Handling
 
-- **Cloudinary** (unsigned-from-browser avoided): backend returns **signed upload params** → browser uploads directly to Cloudinary → URL saved via API.
-- Transformations on-thefly: `w_400,h_300,c_fill` for cards; full-res for detail.
+- **Now (dev): local disk** — multer stores covers/avatars/attempt photos under `apps/api/uploads/…`, served statically at `/uploads/…` (same URLs a CDN would serve; controllers mkdir the folders on demand).
+- **Deploy (P7): Cloudinary** (unsigned-from-browser avoided): backend returns **signed upload params** → browser uploads directly to Cloudinary → URL saved via API; swap behind the same interface.
+- Transformations on-thefly once Cloudinary lands: `w_400,h_300,c_fill` for cards; full-res for detail.
 - Limits: jpeg/png/webp, ≤ 5 MB (SRS FR-2.9).
-- **Rejected — local disk storage:** breaks on serverless deploys, no CDN.
 - **Rejected — AWS S3:** more setup (IAM, buckets) than needed; Cloudinary free tier enough (Assumption A2).
 
 ---
@@ -177,10 +179,10 @@ Full design: **[SCHEMA.md](SCHEMA.md)**.
 
 | Layer | Tool | Scope |
 |---|---|---|
-| Unit | Jest | match% calculator, unit-merge logic, Bayesian rating, slug generator |
-| Integration | Jest + Supertest | auth flows, recipe CRUD ownership, search endpoint |
-| Frontend | Vitest + Testing Library | critical components (ingredient chip, planner cell) |
-| Manual | Demo script in FEATURES.md | viva walkthrough |
+| Unit | Vitest | match% calculator, unit-merge logic, week math, Bayesian rating, slug generator |
+| Integration (e2e) | Vitest + Supertest | auth flows, recipe CRUD ownership, search, social, planner (`test/*.e2e-spec.ts`, serial) |
+| Frontend | Vitest + Testing Library | critical components (ingredient chip, planner cell) — planned |
+| Manual | DoD smoke scripts (`apps/api/dod*-test.mjs`) + demo script in FEATURES.md | viva walkthrough |
 
 Target: **≥ 60% line coverage** on `apps/api/src/**/services` (NFR-9).
 
@@ -191,11 +193,11 @@ Target: **≥ 60% line coverage** on `apps/api/src/**/services` (NFR-9).
 | Tool | Purpose |
 |---|---|
 | pnpm | package manager + workspaces (faster than npm) |
-| ESLint (typescript-eslint, react-hooks) | lint |
+| oxlint | lint (fast Rust linter; superset of the eslint rules we use) |
 | Prettier | format (single quotes, 100 width) |
 | tsconfig strict | `strict: true` everywhere |
 | Husky + lint-staged (optional) | pre-commit lint |
-| dotenv | env config (`DATABASE_URL`, `JWT_SECRET`, `CLOUDINARY_*`) |
+| dotenv / @nestjs/config | env config (`DATABASE_URL`, `JWT_SECRET`) |
 
 ---
 
@@ -209,44 +211,41 @@ Final year project/
 │   ├── FEATURES.md
 │   ├── SCHEMA.md
 │   ├── TECH_STACK.md
+│   ├── DESIGN.md
 │   └── ROADMAP.md
 ├── apps/
 │   ├── api/                      # NestJS
 │   │   ├── prisma/
 │   │   │   ├── schema.prisma
 │   │   │   ├── migrations/
-│   │   │   └── seed.ts
+│   │   │   └── seed.mjs
 │   │   ├── src/
 │   │   │   ├── main.ts
 │   │   │   ├── app.module.ts
 │   │   │   ├── common/
-│   │   │   └── modules/
-│   │   │       ├── auth/
-│   │   │       ├── users/
-│   │   │       ├── recipes/
-│   │   │       ├── ingredients/
-│   │   │       ├── search/
-│   │   │       ├── social/
-│   │   │       ├── meal-plans/
-│   │   │       └── grocery/
-│   │   ├── test/
+│   │   │   ├── auth/  users/  recipes/  search/
+│   │   │   ├── social/  meal-plans/  grocery/
+│   │   │   ├── health/  prisma/
+│   │   │   └── generated/prisma/  # prisma generate output
+│   │   ├── test/                  # e2e specs (vitest e2e config)
+│   │   ├── dod*-test.mjs          # live DoD smoke scripts
+│   │   ├── .oxlintrc.json
 │   │   ├── package.json
 │   │   └── tsconfig.json
 │   └── web/                      # React + Vite
 │       ├── src/
 │       │   ├── app/
-│       │   ├── features/
+│       │   ├── features/          # auth, community, home, planner, profile, recipes, search
 │       │   ├── components/
 │       │   ├── lib/
-│       │   └── types/
+│       │   └── assets/
 │       ├── package.json
 │       └── vite.config.ts
 ├── package.json                  # pnpm workspace root
 ├── pnpm-workspace.yaml
-├── docker-compose.yml            # postgres:16
+├── docker-compose.yml            # postgres:16 (host port 5544)
 ├── .env.example
 ├── .gitignore
-├── .eslintrc / eslint.config.js
 └── .prettierrc
 ```
 
