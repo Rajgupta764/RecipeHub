@@ -81,6 +81,8 @@ export interface NamedId {
   id: string;
   name: string;
   slug: string;
+  /** Categories only — home-page CategoryCard imagery. */
+  imageUrl?: string | null;
 }
 
 export interface Catalog {

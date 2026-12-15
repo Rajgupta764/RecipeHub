@@ -422,7 +422,7 @@ export class RecipesService {
   // ---------------------------------------------------------------- catalog
   async catalog() {
     const [categories, cuisines, recipeCount, avg] = await Promise.all([
-      this.prisma.category.findMany({ orderBy: { name: 'asc' }, select: { id: true, name: true, slug: true } }),
+      this.prisma.category.findMany({ orderBy: { name: 'asc' }, select: { id: true, name: true, slug: true, imageUrl: true } }),
       this.prisma.cuisine.findMany({ orderBy: { name: 'asc' }, select: { id: true, name: true, slug: true } }),
       this.prisma.recipe.count({ where: { visibility: Visibility.PUBLIC, deletedAt: null } }),
       this.prisma.recipe.aggregate({

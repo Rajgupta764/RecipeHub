@@ -122,9 +122,10 @@ Refresh-token storage matches the `RefreshTokenStore` contract of `@nestjs/authe
 | id | uuid | PK |
 | name | varchar(40) | NOT NULL, UNIQUE |
 | slug | varchar(40) | NOT NULL, UNIQUE |
+| imageUrl | varchar(500) | nullable — home-page CategoryCard image |
 | createdAt / updatedAt | timestamptz | NOT NULL |
 
-Seed: `breakfast, lunch, dinner, dessert, snack, beverage`
+Seed: `breakfast, lunch, dinner, dessert, snack, beverage` (each with an Unsplash cover image)
 
 ### 4.4 `cuisines`
 

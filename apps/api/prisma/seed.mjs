@@ -18,7 +18,15 @@ const ingId = (name) => `ing_${norm(name).replace(/[^a-z0-9]+/g, '_')}`;
 const bool = (v) => (v ? 'TRUE' : 'FALSE');
 
 // --- lookup tables ---------------------------------------------------------
-const categories = ['Breakfast', 'Lunch', 'Dinner', 'Dessert', 'Snack', 'Beverage'];
+// [name, imageUrl] — images reuse seed recipe covers (Unsplash)
+const categories = [
+  ['Breakfast', 'https://images.unsplash.com/photo-1525351484163-7529414344d8?auto=format&fit=crop&w=800&q=60'],
+  ['Lunch', 'https://images.unsplash.com/photo-1512058564366-18510be2db19?auto=format&fit=crop&w=800&q=60'],
+  ['Dinner', 'https://images.unsplash.com/photo-1585937421612-70a008356fbe?auto=format&fit=crop&w=800&q=60'],
+  ['Dessert', 'https://images.unsplash.com/photo-1499636136210-6f4ee915583e?auto=format&fit=crop&w=800&q=60'],
+  ['Snack', 'https://images.unsplash.com/photo-1565557623262-b51c2513a641?auto=format&fit=crop&w=800&q=60'],
+  ['Beverage', 'https://images.unsplash.com/photo-1546069901-ba9599a7e63c?auto=format&fit=crop&w=800&q=60'],
+];
 const cuisines = [
   'Indian', 'Chinese', 'Italian', 'Mexican', 'Continental',
   'South Indian', 'North Indian', 'Asian', 'American', 'Other',
@@ -421,9 +429,10 @@ for (const [id, name, username, email] of [
   sql.push(`INSERT INTO users (id, name, username, email, password_hash, bio, interests, updated_at) VALUES (${q(id)}, ${q(name)}, ${q(username)}, ${q(email)}, '__HASH__', ${q('Seed account for demo recipes.')}, ARRAY['indian','baking']::TEXT[], NOW());`);
 }
 
-for (const c of categories) {
+for (const [c, image] of categories) {
   const slug = norm(c).replace(/\s+/g, '-');
-  sql.push(`INSERT INTO categories (id, name, slug, updated_at) VALUES (${q(`cat_${slug}`)}, ${q(c)}, ${q(slug)}, NOW()) ON CONFLICT (name) DO NOTHING;`);
+  sql.push(`INSERT INTO categories (id, name, slug, image_url, updated_at) VALUES (${q(`cat_${slug}`)}, ${q(c)}, ${q(slug)}, ${q(image)}, NOW()) ON CONFLICT (name) DO NOTHING;`);
+  sql.push(`UPDATE categories SET image_url = ${q(image)}, updated_at = NOW() WHERE name = ${q(c)};`);
 }
 for (const c of cuisines) {
   const slug = norm(c).replace(/\s+/g, '-');
