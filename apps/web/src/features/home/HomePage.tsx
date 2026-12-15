@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowRight, Clock, UserPlus, UserCheck } from 'lucide-react';
+import { ArrowRight, UserPlus, UserCheck } from 'lucide-react';
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../auth/authStore';
@@ -167,17 +167,25 @@ export function HomePage() {
               we'll tell you what to cook.
             </p>
 
-            <div className="mt-8 flex flex-wrap items-center gap-4">
-              <Link to="/search">
-                <Button size="lg">
-                  Explore recipes
-                  <ArrowRight className="h-4 w-4" aria-hidden />
-                </Button>
+            <div className="mt-8 flex flex-wrap items-center gap-5">
+              <Link
+                to="/search"
+                className="group inline-flex items-center gap-3 rounded-full bg-forest py-2 pl-6 pr-2 text-sm font-semibold text-cream transition-colors hover:bg-forest-dark"
+              >
+                Explore recipes
+                <span
+                  aria-hidden
+                  className="flex h-9 w-9 items-center justify-center rounded-full bg-cream text-forest transition-transform duration-150 group-hover:translate-x-0.5"
+                >
+                  <ArrowRight className="h-4 w-4" />
+                </span>
               </Link>
-              <span className="flex items-center gap-2 text-sm text-muted">
-                <Clock className="h-4 w-4" aria-hidden />
+              <Link
+                to="/search"
+                className="text-sm font-semibold text-forest underline-offset-4 hover:underline"
+              >
                 What can I cook in 12 min?
-              </span>
+              </Link>
             </div>
 
             <div className="mt-10 grid grid-cols-3 gap-6 border-t border-line pt-8">
@@ -199,19 +207,55 @@ export function HomePage() {
             </p>
           </div>
 
-          <div className="relative min-h-[320px] bg-forest lg:min-h-[560px]">
+          <div className="relative min-h-[320px] overflow-hidden bg-forest lg:min-h-[560px]">
             <div
               aria-hidden
               className="absolute inset-0 bg-[radial-gradient(circle_at_70%_40%,rgba(217,119,69,0.25),transparent_55%)]"
             />
-            <div className="relative flex h-full items-center justify-center p-10">
-              <div className="flex h-56 w-56 items-center justify-center rounded-full border border-cream/20 bg-cream/10 lg:h-72 lg:w-72">
-                <span className="text-center font-heading text-2xl italic text-cream lg:text-3xl">
-                  Freshness
-                  <br />
-                  in <span className="not-italic">every bite</span>
-                </span>
-              </div>
+            {/* Organic curve dividing the light panel from the dark panel — DESIGN §5.1 */}
+            <svg
+              aria-hidden
+              viewBox="0 0 100 600"
+              preserveAspectRatio="none"
+              className="absolute inset-y-0 left-0 hidden h-full w-14 fill-card lg:block"
+            >
+              <path d="M0,0 H45 C62,80 18,165 42,255 C66,345 22,430 46,515 C56,555 26,582 0,600 Z" />
+            </svg>
+
+            <div className="relative flex h-full items-center justify-center p-10 lg:pl-20">
+              <img
+                src="https://images.unsplash.com/photo-1512621776951-a57141f2eefd?auto=format&fit=crop&w=1200&q=70"
+                alt="Top-down bowl of grains, avocado, chickpeas and fresh greens"
+                fetchPriority="high"
+                className="h-44 w-44 rounded-full object-cover shadow-soft lg:h-80 lg:w-80 xl:h-96 xl:w-96"
+              />
+
+              {/* Scattered ingredient cutouts — decorative */}
+              <img
+                src="/ingredients/tomato.png"
+                alt=""
+                aria-hidden
+                className="animate-float absolute left-6 top-36 hidden w-16 lg:block"
+              />
+              <img
+                src="/ingredients/leaf.png"
+                alt=""
+                aria-hidden
+                className="animate-float-slow absolute right-8 top-8 hidden w-24 lg:block"
+              />
+              <img
+                src="/ingredients/blueberry.png"
+                alt=""
+                aria-hidden
+                className="animate-float-slow absolute bottom-12 left-14 hidden w-14 lg:block"
+              />
+              <img
+                src="/ingredients/almond.png"
+                alt=""
+                aria-hidden
+                className="animate-float absolute bottom-32 right-20 hidden w-12 lg:block"
+              />
+
               <span className="absolute left-8 top-10 rounded-full bg-card px-4 py-2 text-xs font-semibold text-ink shadow-soft">
                 Spring greens · 12 min
               </span>
@@ -247,15 +291,25 @@ export function HomePage() {
         <h2 className="mt-2 text-3xl font-semibold lg:text-4xl">What are we cooking?</h2>
         <div className="mt-8 grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5">
           {(catalogQuery.isLoading ? Array.from({ length: 5 }) : categoryCards).map((cat, i) => {
-            const category = cat as { id?: string; name?: string; slug?: string } | undefined;
+            const category = cat as
+              | { id?: string; name?: string; slug?: string; imageUrl?: string | null }
+              | undefined;
             return (
               <Link
                 key={category?.id ?? i}
                 to={category?.slug ? `/search?category=${category.slug}` : '/search'}
-                className="group relative flex h-36 items-end overflow-hidden rounded-card border border-line bg-sage p-4 transition-transform duration-150 hover:-translate-y-0.5"
+                className="group relative h-36 overflow-hidden rounded-card border border-line bg-sage transition-transform duration-150 hover:-translate-y-0.5"
               >
-                <span className="font-heading text-lg font-semibold text-forest">
-                  {category?.name ?? ' '}
+                {category?.imageUrl ? (
+                  <img
+                    src={category.imageUrl}
+                    alt=""
+                    loading="lazy"
+                    className="absolute inset-0 h-full w-full object-cover transition-transform duration-200 group-hover:scale-105"
+                  />
+                ) : null}
+                <span className="absolute inset-x-0 bottom-0 bg-forest/80 px-4 py-2.5 text-center font-heading text-lg font-semibold text-cream">
+                  {category?.name ?? ' '}
                 </span>
                 <span className="absolute right-3 top-3 rounded-full bg-card/90 p-1.5 opacity-0 transition-opacity duration-150 group-hover:opacity-100">
                   <ArrowRight className="h-4 w-4 text-forest" aria-hidden />

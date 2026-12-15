@@ -40,3 +40,23 @@
     @apply py-16 lg:py-24;
   }
 }
+
+@keyframes float-y {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-8px);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .animate-float {
+    animation: float-y 5s ease-in-out infinite;
+  }
+
+  .animate-float-slow {
+    animation: float-y 7s ease-in-out 1.5s infinite;
+  }
+}
