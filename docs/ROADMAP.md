@@ -177,7 +177,7 @@ Docs ──► Scaffold ──► Auth ──► Recipes ──► Search ──
 
 **DoD:** plan 3 days of meals → generate list → quantities correct (verified by hand) → checks persist → regenerate keeps manual items.
 
-**Status: ✅ passed** — 37/37 checks (`apps/api/dod6-test.mjs`: Flour 700 g = 250+250+200 hand-verified, Sugar 2 tbsp; regen keeps MANUAL Olive Oil), gate green (lint, typecheck, 87 unit, 91 e2e). *(Commit 7.)*
+**Status: ✅ passed** — 39/39 checks (`apps/api/dod6-test.mjs`: Flour 700 g = 250+250+200 hand-verified, Sugar 2 tbsp; regen keeps MANUAL Olive Oil; self-cleaning), gate green (lint, typecheck, 87 unit, 91 e2e). *(Commit 7.)*
 
 ---
 
@@ -291,7 +291,7 @@ A phase is "done" when:
 | 3 — Recipe CRUD & images | ✅ complete (DoD 36/36, gate green, Commits 3–4) |
 | 4 — Smart ingredient search | ✅ complete (DoD 36/36, gate green, Commit 5) |
 | 5 — Social Features | ✅ complete (DoD 31/31, gate green, Commit 6) |
-| 6 — Meal Planner + Grocery List | ✅ complete (DoD 37/37, gate green, Commit 7) |
+| 6 — Meal Planner + Grocery List | ✅ complete (DoD 39/39, gate green, Commit 7) |
 
 **Next up (Phase 7 — Polish, Seed, Test, Deploy):**
 1. Full seed script (SCHEMA §9 counts) + home feed/empty states/loading skeletons.

@@ -91,7 +91,7 @@ Final year project/
 | 3 | Recipe CRUD & image upload | ✅ Done (DoD 36/36) |
 | 4 | Ingredient-based search & matching | ✅ Done (DoD 36/36) |
 | 5 | Social features (like, comment, rating, follow) | ✅ Done (DoD 31/31) |
-| 6 | Meal planner & grocery list | ✅ Done (DoD 37/37) |
+| 6 | Meal planner & grocery list | ✅ Done (DoD 39/39) |
 | 7 | Polish, seed data, testing, deploy | ⬜ Not started |
 | 8 | Advanced / AI features (optional) | ⬜ Not started |
 

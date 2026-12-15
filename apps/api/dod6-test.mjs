@@ -285,6 +285,27 @@ async function main() {
   });
   check('B adding to A\'s list → 403', addB.status === 403, `→ ${addB.status}`);
 
+  // ---- cleanup: entries first (recipe FK is Restrict), then recipes ---------
+  console.log('\n[cleanup] delete plan entries + disposable recipes');
+  const finalWeek = (await req('GET', `/meal-plans?weekStart=${weekStart}`, { token: a.accessToken })).body;
+  let entriesOk = true;
+  for (const entry of finalWeek?.entries ?? []) {
+    const del = await req(
+      'DELETE',
+      `/meal-plans/${planId}/entries?date=${entry.date}&slot=${entry.slot}`,
+      { token: a.accessToken },
+    );
+    if (del.status !== 204) entriesOk = false;
+  }
+  check('cleanup: every plan entry deleted (204 each)', entriesOk && (finalWeek?.entries ?? []).length > 0);
+  const delPancakes = await req('DELETE', `/recipes/${pancakeId}`, { token: a.accessToken });
+  const delSoup = await req('DELETE', `/recipes/${soupId}`, { token: a.accessToken });
+  check(
+    'cleanup: both recipes deleted → 204',
+    delPancakes.status === 204 && delSoup.status === 204,
+    `→ ${delPancakes.status}/${delSoup.status}`,
+  );
+
   console.log(`\n${pass} passed, ${fail} failed`);
   process.exit(fail === 0 ? 0 : 1);
 }
