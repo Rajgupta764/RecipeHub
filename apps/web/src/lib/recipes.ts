@@ -101,6 +101,26 @@ export interface PopularCook {
   followersCount: number;
 }
 
+export interface MatchInfo {
+  matched: number;
+  total: number;
+  percent: number;
+  missing: string[];
+  matchedNames: string[];
+}
+
+export interface SearchResult {
+  recipe: RecipeSummary;
+  match: MatchInfo;
+}
+
+export interface SearchFilters {
+  maxTotalTime?: number;
+  veg?: boolean;
+  cuisine?: string;
+  category?: string;
+}
+
 /** Maps the API summary shape onto the RecipeCard component's data shape. */
 export function toCardData(recipe: RecipeSummary): RecipeCardData {
   return {
@@ -143,4 +163,22 @@ export async function searchIngredients(q: string): Promise<IngredientSuggestion
 
 export async function fetchPopularCooks(): Promise<PopularCook[]> {
   return (await api.get<PopularCook[]>('/users/popular')).data;
+}
+
+/** "What's in My Kitchen?" — match %, missing lists, filters (FEATURES C1–C3). */
+export async function searchByIngredients(opts: {
+  ingredients: string[];
+  filters?: SearchFilters;
+  sort?: 'match' | 'time' | 'rating';
+  page?: number;
+  limit?: number;
+}): Promise<Page<SearchResult>> {
+  return (await api.post<Page<SearchResult>>('/search/ingredients', opts)).data;
+}
+
+/** Text-only search: ts_rank + trigram typo fallback (FEATURES C4). */
+export async function textSearch(
+  params: SearchFilters & { q?: string; page?: number; limit?: number },
+): Promise<Page<RecipeSummary>> {
+  return (await api.get<Page<RecipeSummary>>('/search', { params })).data;
 }

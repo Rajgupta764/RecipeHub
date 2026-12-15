@@ -226,11 +226,9 @@ export function HomePage() {
         <div className="mx-auto mt-10 max-w-2xl">
           <form action="/search">
             <SearchBar
+              name="q"
               placeholder="What would you like to cook today?"
               aria-label="Search recipes"
-              onClear={() => undefined}
-              value=""
-              onChange={() => undefined}
             />
           </form>
           <p className="mt-3 text-center text-sm text-muted">

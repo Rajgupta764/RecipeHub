@@ -92,11 +92,14 @@ export function RecipeCard({ recipe, onToggleSave, saved = false }: RecipeCardPr
           )}
         </div>
 
-        {recipe.match && recipe.match.missing.length > 0 && (
-          <p className="mt-2 truncate text-xs text-muted">
-            <span className="text-veg">✓ {recipe.match.matched}/{recipe.match.total}</span>
-            {' · needs: '}
-            {recipe.match.missing.join(', ')}
+        {recipe.match && (
+          <p className="mt-2 truncate rounded bg-sage/70 px-2 py-1 text-xs text-muted">
+            <span className="text-veg">
+              ✓ {recipe.match.matched}/{recipe.match.total} ingredients
+            </span>
+            {recipe.match.missing.length > 0 && (
+              <span> · needs: {recipe.match.missing.join(', ')}</span>
+            )}
           </p>
         )}
 

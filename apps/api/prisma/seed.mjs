@@ -333,6 +333,77 @@ const recipes = [
       'Pour over ice and serve immediately.',
     ],
   },
+  {
+    id: 'seed_recipe_7', user: 'demo_chef', title: 'Aloo Paratha', slug: 'aloo-paratha-b4k9',
+    category: 'Breakfast', cuisine: 'Indian', isVeg: 1, prep: 20, cook: 25, servings: 4,
+    cover: 'https://images.unsplash.com/photo-1565557623262-b51c2513a641?auto=format&fit=crop&w=800&q=60',
+    description: 'Stuffed whole-wheat flatbreads with a spiced potato filling — serve hot with butter and curd.',
+    ingredients: [
+      ['Whole Wheat Flour', 2, 'cup', 0], ['Potato', 3, 'piece', 0], ['Onion', 1, 'piece', 0],
+      ['Green Chilli', 1, 'piece', 0], ['Cumin', 1, 'tsp', 0], ['Ginger', 1, 'piece', 0],
+      ['Red Chilli Powder', 0.5, 'tsp', 0], ['Salt', 1, 'tsp', 0], ['Ghee', 2, 'tbsp', 0],
+    ],
+    steps: [
+      'Boil, peel and mash the potatoes with chopped onion, green chilli, ginger, cumin and salt.',
+      'Knead the wheat flour with water and a pinch of salt into a soft dough; rest 15 minutes.',
+      'Stuff golf-ball portions of dough with the potato mixture and roll gently into flat rounds.',
+      'Cook on a hot tava, flipping and brushing with ghee until golden brown spots appear.',
+      'Serve stacked with butter, curd and pickle.',
+    ],
+  },
+  {
+    id: 'seed_recipe_8', user: 'demo_chef', title: 'Jeera Rice', slug: 'jeera-rice-c7m2',
+    category: 'Lunch', cuisine: 'Indian', isVeg: 1, prep: 5, cook: 15, servings: 4,
+    cover: 'https://images.unsplash.com/photo-1596560548464-f010549b84d7?auto=format&fit=crop&w=800&q=60',
+    description: 'Fluffy basmati rice tempered with crackling cumin and ghee — the perfect partner for any curry.',
+    ingredients: [
+      ['Rice', 1, 'cup', 0], ['Cumin', 1, 'tsp', 0], ['Ghee', 1, 'tbsp', 0],
+      ['Salt', 1, 'tsp', 0], ['Water', 2, 'cup', 0],
+    ],
+    steps: [
+      'Rinse the rice and soak for 10 minutes, then drain.',
+      'Heat ghee, crackle the cumin, add water and salt and bring to a boil.',
+      'Stir in the rice, cover and simmer on low for 12 minutes.',
+      'Rest 5 minutes and fluff gently before serving.',
+    ],
+  },
+  {
+    id: 'seed_recipe_9', user: 'demo_chef', title: 'Tomato Rice', slug: 'tomato-rice-p5n8',
+    category: 'Lunch', cuisine: 'South Indian', isVeg: 1, prep: 10, cook: 25, servings: 4,
+    cover: 'https://images.unsplash.com/photo-1516684732162-798a0062be99?auto=format&fit=crop&w=800&q=60',
+    description: 'Tangy one-pot rice tossed with sautéed tomato, onion and warm spices — a lunchbox favourite.',
+    ingredients: [
+      ['Rice', 1, 'cup', 0], ['Tomato', 3, 'piece', 0], ['Onion', 1, 'piece', 0],
+      ['Green Chilli', 1, 'piece', 0], ['Cumin', 1, 'tsp', 0], ['Turmeric', 0.5, 'tsp', 0],
+      ['Salt', 1, 'tsp', 0], ['Oil', 1, 'tbsp', 0],
+    ],
+    steps: [
+      'Cook the rice and spread it on a plate to cool slightly.',
+      'Heat oil, crackle cumin, then sauté onion and green chilli until soft.',
+      'Add chopped tomato, turmeric and salt; cook until the tomato turns jammy.',
+      'Fold in the rice, stir gently and simmer covered for 5 minutes.',
+      'Serve warm with curd or papad.',
+    ],
+  },
+  {
+    id: 'seed_recipe_10', user: 'demo_chef', title: 'Rajma Masala', slug: 'rajma-masala-w3q6',
+    category: 'Dinner', cuisine: 'North Indian', isVeg: 1, prep: 15, cook: 60, servings: 4,
+    cover: 'https://images.unsplash.com/photo-1546833999-b9f581a1996d?auto=format&fit=crop&w=800&q=60',
+    description: 'Kidney beans simmered in a rich onion-tomato gravy with ginger, garlic and warming spices.',
+    ingredients: [
+      ['Kidney Beans', 1, 'cup', 0], ['Onion', 1, 'piece', 0], ['Tomato', 3, 'piece', 0],
+      ['Ginger', 1, 'piece', 0], ['Garlic', 4, 'piece', 0], ['Cumin', 1, 'tsp', 0],
+      ['Turmeric', 0.5, 'tsp', 0], ['Red Chilli Powder', 1, 'tsp', 0],
+      ['Garam Masala', 1, 'tsp', 0], ['Salt', 1, 'tsp', 0], ['Oil', 1, 'tbsp', 0],
+    ],
+    steps: [
+      'Soak the kidney beans overnight, then pressure-cook until tender with salt.',
+      'Heat oil, crackle cumin, sauté onion until golden, then add ginger-garlic paste.',
+      'Add tomato, turmeric and chilli powder; cook until the oil separates.',
+      'Add the beans with their liquid, simmer 20 minutes, then finish with garam masala.',
+      'Serve with steamed rice or jeera rice.',
+    ],
+  },
 ];
 
 // --- build SQL -------------------------------------------------------------

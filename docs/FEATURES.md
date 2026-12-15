@@ -227,11 +227,11 @@ Filter:  percent > 0   (unless user explicitly allows zero-match, off by default
 - Alias resolution: typed "aloo" → `ingredient:potato`.
 
 **Acceptance criteria:**
-- [ ] 4/4 ingredients → 100%, 3/4 → 75%, missing list correct
-- [ ] Recipes needing only staples excluded from denominator
-- [ ] Alias input ("aloo", "potatoes") resolves to same catalog id as "potato"
-- [ ] Zero-match recipes omitted by default
-- [ ] p95 response < 500 ms on seed dataset
+- [x] 4/4 ingredients → 100%, 3/4 → 75%, missing list correct
+- [x] Recipes needing only staples excluded from denominator
+- [x] Alias input ("aloo", "potatoes") resolves to same catalog id as "potato"
+- [x] Zero-match recipes omitted by default
+- [x] p95 response < 500 ms on seed dataset
 
 ### C2 · Match display
 

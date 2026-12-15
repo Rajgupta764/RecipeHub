@@ -120,19 +120,21 @@ Docs ──► Scaffold ──► Auth ──► Recipes ──► Search ──
 
 ---
 
-### Phase 4 — Smart Ingredient Search ★ *(core differentiator)*
+### Phase 4 — Smart Ingredient Search ★ ✅ *(core differentiator)*
 
-| # | Task | Covers |
-|---|---|---|
-| 4.1 | Match calculator service (pure fn): percent, matched, missing, staple handling | FR-3.3–3.4, NFR-9 unit tests |
-| 4.2 | Alias normalization service: input → ingredientIds (exact → alias → trigram fallback) | FR-3.2, 3.9 |
-| 4.3 | `SearchModule`: `POST /search/ingredients` (candidate query → score → sort → paginate) | FR-3.1, 3.5–3.6 |
-| 4.4 | Filters: maxTotalTime, veg, cuisine, category composed in query | FR-3.7 |
-| 4.5 | Text search `GET /search?q=` (tsvector + trigram) | FR-3.8 |
-| 4.6 | Unit tests: scoring edge cases (all staples, zero match, alias forms, partial match) | |
-| 4.7 | Frontend: "What's in My Kitchen?" page — chip input w/ typeahead, filter bar, result cards (match %, missing chips), empty states — per [DESIGN.md §5.2](DESIGN.md) | C1–C4 |
+| # | Task | Covers | Status |
+|---|---|---|---|
+| 4.1 | Match calculator service (pure fn): percent, matched, missing, staple handling | FR-3.3–3.4, NFR-9 unit tests | ✅ `src/search/match.ts` + 8 unit tests |
+| 4.2 | Alias normalization service: input → ingredientIds (exact → alias → trigram fallback) | FR-3.2, 3.9 | ✅ resolver (id → name → alias → `similarity()`) + 6 unit tests |
+| 4.3 | `SearchModule`: `POST /search/ingredients` (candidate query → score → sort → paginate) | FR-3.1, 3.5–3.6 | ✅ sort: match/time/rating, `allowZero` opt-in |
+| 4.4 | Filters: maxTotalTime, veg, cuisine, category composed in query | FR-3.7 | ✅ composed in SQL, AND logic (works with both search types) |
+| 4.5 | Text search `GET /search?q=` (tsvector + trigram) | FR-3.8 | ✅ ts_rank first, trigram/ILIKE fallback for typos |
+| 4.6 | Unit tests: scoring edge cases (all staples, zero match, alias forms, partial match) | | ✅ 20 new unit tests (46 total) |
+| 4.7 | Frontend: "What's in My Kitchen?" page — chip input w/ typeahead, filter bar, result cards (match %, missing chips), empty states — per [DESIGN.md §5.2](DESIGN.md) | C1–C4 | ✅ `SearchPage.tsx` rewrite; home search bar wired to `?q=` |
 
 **DoD:** with seed data, searching `potato, onion, tomato, rice` returns ≥ 5 recipes with correct %, missing lists verified by hand against `recipe_ingredients`. p95 < 500 ms locally.
+
+**Status: ✅ passed** — 36/36 checks (`apps/api/dod4-test.mjs`, seed extended to 10 recipes → 8 matches), gate green (lint, typecheck, 46 unit, 36 e2e), p95 = 38.6 ms, typeahead 39.9 ms. *(Commit 5.)*
 
 ---
 
@@ -283,11 +285,12 @@ A phase is "done" when:
 | 1 — Scaffold & infrastructure | ✅ complete (commit `ab1f372`) |
 | 2 — Authentication & profiles | ✅ complete (DoD 16/16, gate green, Commit 2) |
 | 3 — Recipe CRUD & images | ✅ complete (DoD 36/36, gate green, Commits 3–4) |
+| 4 — Smart ingredient search | ✅ complete (DoD 36/36, gate green, Commit 5) |
 
-**Next up (Phase 4 — Smart Ingredient Search):**
-1. Match calculator service (pure fn): percent, matched, missing, staple handling.
-2. Search endpoint + ranking over recipe ingredients (exact → alias → trigram).
-3. "What's in My Kitchen?" frontend — ingredient chips, filters, match badges (DESIGN §5.2).
+**Next up (Phase 5 — Social Features):**
+1. Prisma join tables + counters: `Like`, `Favorite`, `Rating`, `Comment`, `CookedAttempt`, `Report`.
+2. Per-feature endpoints: like/unlike, favorites, rating upsert + weighted score, comments with 1-level replies, following feed, cooked attempts, reports.
+3. Frontend widgets — like/save buttons, comment thread, star rating, attempts gallery, report modal, following feed (DESIGN).
 
 ---
 

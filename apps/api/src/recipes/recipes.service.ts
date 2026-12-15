@@ -59,7 +59,7 @@ export interface Page<T> {
   meta: { page: number; limit: number; total: number; totalPages: number };
 }
 
-interface SummaryRow {
+export interface SummaryRow {
   id: string;
   slug: string;
   title: string;
@@ -86,7 +86,7 @@ interface SummaryRow {
   total: number;
 }
 
-const SUMMARY_SELECT = `
+export const SUMMARY_SELECT = `
 SELECT r.id, r.slug, r.title, r.description,
   r.cover_image_url AS "coverImageUrl",
   r.prep_time_min AS "prepTimeMin", r.cook_time_min AS "cookTimeMin",
@@ -106,12 +106,12 @@ JOIN users u ON u.id = r.user_id
 JOIN categories c ON c.id = r.category_id
 JOIN cuisines cu ON cu.id = r.cuisine_id`;
 
-function clampPage(value: unknown): number {
+export function clampPage(value: unknown): number {
   const n = Number(value);
   return Number.isFinite(n) && n >= 1 ? Math.floor(n) : 1;
 }
 
-function clampLimit(value: unknown): number {
+export function clampLimit(value: unknown): number {
   const n = Number(value);
   if (!Number.isFinite(n) || n < 1) return 20;
   return Math.min(50, Math.floor(n));
@@ -419,7 +419,7 @@ export class RecipesService {
           }
         : undefined,
       orderBy: [{ isStaple: 'desc' }, { name: 'asc' }],
-      take: 12,
+      take: 20,
       select: { id: true, name: true, isVeg: true, isStaple: true },
     });
   }
@@ -480,7 +480,7 @@ export class RecipesService {
   }
 }
 
-function mapSummary(row: SummaryRow): RecipeSummary {
+export function mapSummary(row: SummaryRow): RecipeSummary {
   return {
     id: row.id,
     slug: row.slug,
