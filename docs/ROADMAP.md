@@ -138,25 +138,27 @@ Docs ──► Scaffold ──► Auth ──► Recipes ──► Search ──
 
 ---
 
-### Phase 5 — Social Features
+### Phase 5 — Social Features ★ ✅
 
 **Order:** join tables + counters → per-feature endpoints → frontend widgets.
 
-| # | Task | Covers |
-|---|---|---|
-| 5.1 | Prisma: `Like`, `Favorite`, `Rating`, `Comment`, `CookedAttempt`, `Report` (`Follow` done in P2) | SCHEMA 4.10–4.15, 4.20 |
-| 5.2 | Like/unlike + `likeCount` transactional update | D1, FR-4.1 |
-| 5.3 | Favorites toggle + list | D4, FR-4.6 |
-| 5.4 | Ratings upsert + weighted score util + counters | D3, FR-4.4–4.5 |
-| 5.5 | Comments CRUD + 1-level replies + `commentCount` | D2, FR-4.2–4.3 |
-| 5.6 | Following feed (follow/unfollow done in P2) | D5, FR-4.7 |
-| 5.7 | Cooked attempts (photo upload) | D6, FR-4.8 |
-| 5.8 | Report endpoint (unique per target) | D8, FR-4.10 |
-| 5.9 | Share route `/recipes/:slug` public rendering | D7, FR-4.9 |
-| 5.10 | Tests: duplicate like idempotency, rating math, comment ownership, self-follow blocked | NFR-9 |
-| 5.11 | Frontend: like/save buttons, comment thread, star widget, follow button, attempts gallery, report modal, following feed page — per [DESIGN.md](DESIGN.md) | |
+| # | Task | Covers | Status |
+|---|---|---|---|
+| 5.1 | Prisma: `Like`, `Favorite`, `Rating`, `Comment`, `CookedAttempt`, `Report` (`Follow` done in P2) | SCHEMA 4.10–4.15, 4.20 | ✅ 2 migrations (`20261215053901_social_features`, `20261215054135_rating_check_and_trgm_restore` — restored trgm index + stars CHECK) |
+| 5.2 | Like/unlike + `likeCount` transactional update | D1, FR-4.1 | ✅ idempotent (`skipDuplicates`), `viewerHasLiked` on detail |
+| 5.3 | Favorites toggle + list | D4, FR-4.6 | ✅ `viewerHasFavorite` + paginated `GET /users/me/favorites` |
+| 5.4 | Ratings upsert + weighted score util + counters | D3, FR-4.4–4.5 | ✅ `common/weighted-score.ts` (m=5, C=3.5) shared by list + search sorts; `viewerRating` |
+| 5.5 | Comments CRUD + 1-level replies + `commentCount` | D2, FR-4.2–4.3 | ✅ soft-delete tombstone "[deleted]", ownership 403, reply-to-reply 400 |
+| 5.6 | Following feed (follow/unfollow done in P2) | D5, FR-4.7 | ✅ `GET /feed/following` raw SQL, public-only + dedupe |
+| 5.7 | Cooked attempts (photo upload) | D6, FR-4.8 | ✅ multipart ≤5 MB (jpeg/png/webp) → `/uploads/attempts`, delete unlinks file |
+| 5.8 | Report endpoint (unique per target) | D8, FR-4.10 | ✅ duplicate → `409`, response never discloses reporter |
+| 5.9 | Share route `/recipes/:slug` public rendering | D7, FR-4.9 | ✅ guest detail (Phase 3) + like/save/review guarded → `/login` |
+| 5.10 | Tests: duplicate like idempotency, rating math, comment ownership, self-follow blocked | NFR-9 | ✅ 25 new unit (71 total) + 29 social e2e (65 total) |
+| 5.11 | Frontend: like/save buttons, comment thread, star widget, follow button, attempts gallery, report modal, following feed page — per [DESIGN.md](DESIGN.md) | | ✅ `ReviewsSection`, `AttemptsSection`, shared `Modal`/`FollowButton`/`ReportModal`, Community feed (Following/Discover), profile tabs, NavBar notification bell |
 
 **DoD:** user B likes + comments + rates A's recipe; counters update; A sees activity on login; attempts photo shows in detail gallery.
+
+**Status: ✅ passed** — 31/31 checks (`apps/api/dod5-test.mjs`: cooks A & B against the live server), gate green (lint, typecheck, 71 unit, 65 e2e). *(Commit 6.)*
 
 ---
 
@@ -286,11 +288,12 @@ A phase is "done" when:
 | 2 — Authentication & profiles | ✅ complete (DoD 16/16, gate green, Commit 2) |
 | 3 — Recipe CRUD & images | ✅ complete (DoD 36/36, gate green, Commits 3–4) |
 | 4 — Smart ingredient search | ✅ complete (DoD 36/36, gate green, Commit 5) |
+| 5 — Social Features | ✅ complete (DoD 31/31, gate green, Commit 6) |
 
-**Next up (Phase 5 — Social Features):**
-1. Prisma join tables + counters: `Like`, `Favorite`, `Rating`, `Comment`, `CookedAttempt`, `Report`.
-2. Per-feature endpoints: like/unlike, favorites, rating upsert + weighted score, comments with 1-level replies, following feed, cooked attempts, reports.
-3. Frontend widgets — like/save buttons, comment thread, star rating, attempts gallery, report modal, following feed (DESIGN).
+**Next up (Phase 6 — Meal Planner + Grocery List):**
+1. Prisma `MealPlan` + `MealPlanEntry` (unique per plan/date/slot) and Monday week-start normalization.
+2. Plan endpoints: get/create week, entry upsert/replace/delete/complete toggle, 12-week history; grocery aggregation with quantity math (verified by hand).
+3. Frontend: week grid (7×3), recipe picker modal, servings control, grocery checklist with progress bar (DESIGN §5.5).
 
 ---
 

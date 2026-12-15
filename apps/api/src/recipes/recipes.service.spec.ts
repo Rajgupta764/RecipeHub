@@ -64,6 +64,9 @@ describe('RecipesService', () => {
       update: ReturnType<typeof vi.fn>;
     };
     follow: { findUnique: ReturnType<typeof vi.fn> };
+    like: { findUnique: ReturnType<typeof vi.fn> };
+    favorite: { findUnique: ReturnType<typeof vi.fn> };
+    rating: { findUnique: ReturnType<typeof vi.fn> };
   };
 
   beforeEach(() => {
@@ -76,6 +79,9 @@ describe('RecipesService', () => {
         update: vi.fn(),
       },
       follow: { findUnique: vi.fn().mockResolvedValue(null) },
+      like: { findUnique: vi.fn().mockResolvedValue(null) },
+      favorite: { findUnique: vi.fn().mockResolvedValue(null) },
+      rating: { findUnique: vi.fn().mockResolvedValue(null) },
     };
     service = new RecipesService(prisma as unknown as PrismaService);
   });
@@ -128,6 +134,30 @@ describe('RecipesService', () => {
       const detail = await service.getDetail('veg-pulao-a3f2', stranger);
       expect(detail.isOwner).toBe(false);
       expect(detail.isFollowingAuthor).toBe(true);
+      // Social viewer state (Phase 5): nothing liked/saved/rated yet.
+      expect(detail.viewerHasLiked).toBe(false);
+      expect(detail.viewerHasFavorite).toBe(false);
+      expect(detail.viewerRating).toBeNull();
+    });
+
+    it('signed-in viewer social flags reflect likes/favorites/ratings', async () => {
+      prisma.recipe.findFirst.mockResolvedValue(makeRecipe());
+      prisma.like.findUnique.mockResolvedValue({ userId: stranger.id });
+      prisma.favorite.findUnique.mockResolvedValue(null);
+      prisma.rating.findUnique.mockResolvedValue({ stars: 4 });
+
+      const detail = await service.getDetail('veg-pulao-a3f2', stranger);
+      expect(detail.viewerHasLiked).toBe(true);
+      expect(detail.viewerHasFavorite).toBe(false);
+      expect(detail.viewerRating).toBe(4);
+    });
+
+    it('anonymous viewers get no social flags', async () => {
+      prisma.recipe.findFirst.mockResolvedValue(makeRecipe());
+      const detail = await service.getDetail('veg-pulao-a3f2', null);
+      expect(detail.viewerHasLiked).toBeUndefined();
+      expect(detail.viewerHasFavorite).toBeUndefined();
+      expect(detail.viewerRating).toBeUndefined();
     });
   });
 

@@ -204,7 +204,16 @@ describe('Search (e2e)', () => {
       missing: [],
       matchedNames: ['Potato', 'Onion', 'Tomato', 'Rice'],
     });
-    expect(res.body.items[0].recipe.id).toBe(fullId);
+    // Full match leads the ranking: everything below it must score lower.
+    expect(res.body.items[0].match.percent).toBe(100);
+    const fullIndex = res.body.items.findIndex(
+      (i: { recipe: { id: string } }) => i.recipe.id === fullId,
+    );
+    const firstBelow = res.body.items.findIndex(
+      (i: { match: { percent: number } }) => i.match.percent < 100,
+    );
+    expect(fullIndex).toBeGreaterThanOrEqual(0);
+    expect(fullIndex).toBeLessThan(firstBelow === -1 ? res.body.items.length : firstBelow);
     expect(res.body.meta.total).toBeGreaterThanOrEqual(5);
   });
 

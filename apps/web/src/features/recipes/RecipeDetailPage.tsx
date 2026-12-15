@@ -1,28 +1,33 @@
-import { useMutation, useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
+  Bookmark,
+  Camera,
   Check,
   ChevronLeft,
   ChevronRight,
   Clock,
+  Flag,
   Heart,
   Link2,
   ListPlus,
   Share2,
   Timer,
   Utensils,
-  UserCheck,
-  UserPlus,
   Leaf,
 } from 'lucide-react';
 import { useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useAuth } from '../auth/authStore';
 import { Button } from '../../components/ui/Button';
 import { EmptyState } from '../../components/ui/EmptyState';
+import { FollowButton } from '../../components/ui/FollowButton';
 import { RatingStars } from '../../components/ui/RatingStars';
+import { ReportModal } from '../../components/ui/ReportModal';
 import { Skeleton } from '../../components/ui/Skeleton';
-import { api } from '../../lib/api';
-import { fetchRecipe, type RecipeDetail } from '../../lib/recipes';
+import { fetchRecipe } from '../../lib/recipes';
+import { favoriteRecipe, likeRecipe, unfavoriteRecipe, unlikeRecipe } from '../../lib/social';
+import { AttemptsSection } from './AttemptsSection';
+import { ReviewsSection } from './ReviewsSection';
 
 function scaleQuantity(quantity: number, factor: number): string {
   const scaled = quantity * factor;
@@ -41,75 +46,56 @@ function initials(name: string): string {
     .toUpperCase();
 }
 
-function FollowButton({
-  recipe,
-  onFollowChange,
-}: {
-  recipe: RecipeDetail;
-  onFollowChange: (following: boolean) => void;
-}) {
-  const status = useAuth((s) => s.status);
-  const [following, setFollowing] = useState(recipe.isFollowingAuthor ?? false);
-
-  const mutation = useMutation({
-    mutationFn: async (next: boolean) => {
-      const res = next
-        ? await api.post<{ following: boolean }>(`/users/${recipe.author.id}/follow`)
-        : await api.delete<{ following: boolean }>(`/users/${recipe.author.id}/follow`);
-      return res.data.following;
-    },
-    onSuccess: (next) => {
-      setFollowing(next);
-      onFollowChange(next);
-    },
-  });
-
-  if (recipe.isOwner) return null;
-  if (status === 'anonymous') {
-    return (
-      <Link to="/login">
-        <Button size="sm" variant="outline">
-          <UserPlus className="h-4 w-4" aria-hidden /> Follow
-        </Button>
-      </Link>
-    );
-  }
-
-  return (
-    <Button
-      size="sm"
-      variant={following ? 'ghost' : 'outline'}
-      loading={mutation.isPending}
-      onClick={() => mutation.mutate(!following)}
-    >
-      {following ? (
-        <>
-          <UserCheck className="h-4 w-4" aria-hidden /> Following
-        </>
-      ) : (
-        <>
-          <UserPlus className="h-4 w-4" aria-hidden /> Follow
-        </>
-      )}
-    </Button>
-  );
-}
-
 export function RecipeDetailPage() {
   const { slug } = useParams<{ slug: string }>();
+  const navigate = useNavigate();
+  const status = useAuth((s) => s.status);
   const [servings, setServings] = useState<number | null>(null);
   const [checked, setChecked] = useState<Set<number>>(new Set());
-  const [saved, setSaved] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [attemptOpen, setAttemptOpen] = useState(false);
+  const [reportOpen, setReportOpen] = useState(false);
 
   const detailQuery = useQuery({
     queryKey: ['recipe', slug],
     queryFn: () => fetchRecipe(slug!),
     enabled: !!slug,
   });
+  const queryClient = useQueryClient();
 
   const recipe = detailQuery.data;
   const factor = recipe && servings ? servings / recipe.servings : 1;
+
+  function invalidateRecipe() {
+    if (slug) void queryClient.invalidateQueries({ queryKey: ['recipe', slug] });
+  }
+
+  const likeMutation = useMutation({
+    mutationFn: async (next: boolean) => {
+      if (!recipe) return null;
+      return next ? likeRecipe(recipe.id) : unlikeRecipe(recipe.id);
+    },
+    onSuccess: invalidateRecipe,
+  });
+
+  const favoriteMutation = useMutation({
+    mutationFn: async (next: boolean) => {
+      if (!recipe) return null;
+      return next ? favoriteRecipe(recipe.id) : unfavoriteRecipe(recipe.id);
+    },
+    onSuccess: invalidateRecipe,
+  });
+
+  /** Anonymous visitors get sent to login instead of a silent no-op. */
+  function guard(action: () => void) {
+    return () => {
+      if (status !== 'authenticated') {
+        navigate('/login');
+        return;
+      }
+      action();
+    };
+  }
 
   if (detailQuery.isLoading) {
     return (
@@ -144,6 +130,8 @@ export function RecipeDetailPage() {
 
   const baseServings = recipe.servings;
   const currentServings = servings ?? baseServings;
+  const liked = recipe.viewerHasLiked ?? false;
+  const favorited = recipe.viewerHasFavorite ?? false;
 
   const toggleChecked = (index: number) => {
     setChecked((prev) => {
@@ -192,12 +180,27 @@ export function RecipeDetailPage() {
         <div className="absolute right-4 top-4 flex gap-2">
           <button
             type="button"
-            aria-label={saved ? 'Remove from saved' : 'Save recipe'}
-            aria-pressed={saved}
-            onClick={() => setSaved((v) => !v)}
+            aria-label={liked ? 'Unlike recipe' : 'Like recipe'}
+            aria-pressed={liked}
+            onClick={guard(() => likeMutation.mutate(!liked))}
             className="cursor-pointer rounded-full bg-card p-2.5 text-ink shadow-soft transition-colors hover:bg-sage"
           >
-            <Heart className={`h-5 w-5 ${saved ? 'fill-terracotta text-terracotta' : ''}`} aria-hidden />
+            <Heart
+              className={`h-5 w-5 ${liked ? 'fill-terracotta text-terracotta' : ''}`}
+              aria-hidden
+            />
+          </button>
+          <button
+            type="button"
+            aria-label={favorited ? 'Remove from saved' : 'Save recipe'}
+            aria-pressed={favorited}
+            onClick={guard(() => favoriteMutation.mutate(!favorited))}
+            className="cursor-pointer rounded-full bg-card p-2.5 text-ink shadow-soft transition-colors hover:bg-sage"
+          >
+            <Bookmark
+              className={`h-5 w-5 ${favorited ? 'fill-forest text-forest' : ''}`}
+              aria-hidden
+            />
           </button>
           <button
             type="button"
@@ -250,7 +253,11 @@ export function RecipeDetailPage() {
               )}
               <span className="font-semibold text-ink">{recipe.author.name}</span>
             </Link>
-            <FollowButton recipe={recipe} onFollowChange={() => undefined} />
+            <FollowButton
+              userId={recipe.author.id}
+              initialFollowing={recipe.isFollowingAuthor}
+              isOwner={recipe.isOwner}
+            />
           </div>
 
           <span className="hidden h-6 w-px bg-line sm:block" aria-hidden />
@@ -259,6 +266,19 @@ export function RecipeDetailPage() {
             <RatingStars value={recipe.ratingAvg} size="sm" />
             <span className="text-sm text-muted">({recipe.ratingCount})</span>
           </div>
+
+          <span className="hidden h-6 w-px bg-line sm:block" aria-hidden />
+
+          <span className="flex items-center gap-1.5 text-sm text-muted">
+            <Heart
+              className={`h-4 w-4 ${liked ? 'fill-terracotta text-terracotta' : ''}`}
+              aria-hidden
+            />
+            {recipe.likeCount}
+          </span>
+          {recipe.viewerRating ? (
+            <span className="text-sm text-muted">You rated {recipe.viewerRating}★</span>
+          ) : null}
         </div>
 
         {/* Meta row + serving adjuster */}
@@ -387,11 +407,14 @@ export function RecipeDetailPage() {
               <Button
                 variant="outline"
                 className="flex-1"
-                onClick={() => setSaved((v) => !v)}
-                aria-pressed={saved}
+                onClick={guard(() => favoriteMutation.mutate(!favorited))}
+                aria-pressed={favorited}
               >
-                <Heart className={`h-4 w-4 ${saved ? 'fill-terracotta text-terracotta' : ''}`} aria-hidden />
-                {saved ? 'Saved' : 'Save'}
+                <Bookmark
+                  className={`h-4 w-4 ${favorited ? 'fill-forest text-forest' : ''}`}
+                  aria-hidden
+                />
+                {favorited ? 'Saved' : 'Save'}
               </Button>
               <Button variant="ghost" onClick={() => void onShare()} aria-label="Share recipe">
                 {copied ? <Check className="h-4 w-4 text-forest" aria-hidden /> : <Share2 className="h-4 w-4" aria-hidden />}
@@ -410,8 +433,13 @@ export function RecipeDetailPage() {
           <div className="rounded-panel border-2 border-terracotta/40 p-5 text-center">
             <p className="font-heading text-lg font-semibold text-ink">I Tried This</p>
             <p className="mt-1 text-sm text-muted">Share a photo of your attempt.</p>
-            <Button variant="accent" size="sm" className="mt-3" disabled>
-              Coming soon
+            <Button
+              variant="accent"
+              size="sm"
+              className="mt-3"
+              onClick={guard(() => setAttemptOpen(true))}
+            >
+              <Camera className="h-4 w-4" aria-hidden /> Upload photo
             </Button>
           </div>
 
@@ -422,6 +450,17 @@ export function RecipeDetailPage() {
         </aside>
       </div>
 
+      {/* Reviews + comments (FEATURES D1–D3) */}
+      <ReviewsSection recipe={recipe} />
+
+      {/* Community attempts gallery (FEATURES D6) */}
+      <AttemptsSection
+        recipe={recipe}
+        uploadOpen={attemptOpen}
+        onUploadOpen={() => setAttemptOpen(true)}
+        onUploadClose={() => setAttemptOpen(false)}
+      />
+
       {/* Owner edit affordance */}
       {recipe.isOwner && (
         <div className="mt-10 flex justify-end gap-3 border-t border-line pt-6">
@@ -431,10 +470,29 @@ export function RecipeDetailPage() {
         </div>
       )}
 
-      <div className="mt-8 flex items-center gap-2 text-xs text-muted" aria-hidden>
-        <Link2 className="h-3.5 w-3.5" />
-        <span>/recipes/{recipe.slug}</span>
+      <div className="mt-8 flex items-center justify-between gap-2 text-xs text-muted">
+        <span className="flex items-center gap-2" aria-hidden>
+          <Link2 className="h-3.5 w-3.5" />
+          <span>/recipes/{recipe.slug}</span>
+        </span>
+        {!recipe.isOwner && status === 'authenticated' && (
+          <button
+            type="button"
+            onClick={() => setReportOpen(true)}
+            className="flex cursor-pointer items-center gap-1 hover:text-terracotta"
+          >
+            <Flag className="h-3.5 w-3.5" aria-hidden /> Report recipe
+          </button>
+        )}
       </div>
+
+      <ReportModal
+        open={reportOpen}
+        targetType="RECIPE"
+        targetId={recipe.id}
+        label="recipe"
+        onClose={() => setReportOpen(false)}
+      />
     </div>
   );
 }

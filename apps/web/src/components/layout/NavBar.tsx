@@ -1,7 +1,23 @@
-import { ChefHat, LogOut, Menu, NotebookPen, Search, UserRound, X } from 'lucide-react';
+import { useQuery } from '@tanstack/react-query';
+import {
+  Bell,
+  Camera,
+  ChefHat,
+  Heart,
+  LogOut,
+  MessageSquare,
+  Menu,
+  NotebookPen,
+  Search,
+  Star,
+  UserPlus,
+  UserRound,
+  X,
+} from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../features/auth/authStore';
+import { listNotifications, type NotificationView } from '../../lib/social';
 import { Button } from '../ui/Button';
 import { PillNav, type PillNavItem } from '../ui/PillNav';
 
@@ -42,6 +58,133 @@ function AvatarButton({ onClick }: { onClick: () => void }) {
         </span>
       )}
     </button>
+  );
+}
+
+function timeAgo(iso: string): string {
+  const seconds = Math.floor((Date.now() - new Date(iso).getTime()) / 1000);
+  if (seconds < 60) return 'now';
+  const minutes = Math.floor(seconds / 60);
+  if (minutes < 60) return `${minutes}m`;
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return `${hours}h`;
+  const days = Math.floor(hours / 24);
+  if (days < 30) return `${days}d`;
+  return new Date(iso).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+}
+
+const notificationIcons: Record<NotificationView['type'], typeof Bell> = {
+  LIKE: Heart,
+  COMMENT: MessageSquare,
+  RATING: Star,
+  ATTEMPT: Camera,
+  FOLLOW: UserPlus,
+};
+
+function notificationText(notification: NotificationView): string {
+  const recipePart = notification.recipe ? `“${notification.recipe.title}”` : 'your recipe';
+  switch (notification.type) {
+    case 'LIKE':
+      return `${notification.actor.name} liked ${recipePart}`;
+    case 'COMMENT':
+      return `${notification.actor.name} commented on ${recipePart}`;
+    case 'RATING':
+      return `${notification.actor.name} rated ${recipePart} ${notification.stars}★`;
+    case 'ATTEMPT':
+      return `${notification.actor.name} tried ${recipePart}`;
+    case 'FOLLOW':
+      return `${notification.actor.name} started following you`;
+  }
+}
+
+function NotificationBell() {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+
+  const query = useQuery({
+    queryKey: ['notifications'],
+    queryFn: listNotifications,
+    refetchInterval: 60_000,
+  });
+
+  useEffect(() => {
+    if (!open) return;
+    function onDocClick(event: MouseEvent) {
+      if (ref.current && !ref.current.contains(event.target as Node)) setOpen(false);
+    }
+    function onKey(event: KeyboardEvent) {
+      if (event.key === 'Escape') setOpen(false);
+    }
+    document.addEventListener('mousedown', onDocClick);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('mousedown', onDocClick);
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [open]);
+
+  const items = query.data?.items ?? [];
+
+  return (
+    <div className="relative" ref={ref}>
+      <button
+        type="button"
+        aria-label="Notifications"
+        aria-expanded={open}
+        onClick={() => setOpen((v) => !v)}
+        className="relative cursor-pointer rounded-full p-2 text-ink transition-colors hover:bg-sage"
+      >
+        <Bell className="h-5 w-5" aria-hidden />
+        {items.length > 0 && (
+          <span
+            className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-terracotta"
+            aria-hidden
+          />
+        )}
+      </button>
+      {open && (
+        <div className="absolute right-0 top-12 max-h-[70vh] w-80 overflow-y-auto rounded-xl border border-line bg-card shadow-soft">
+          <div className="border-b border-line px-4 py-3">
+            <p className="text-sm font-semibold text-ink">Notifications</p>
+          </div>
+          {items.length === 0 ? (
+            <p className="px-4 py-6 text-center text-sm text-muted">
+              Nothing yet — likes and comments on your recipes show up here.
+            </p>
+          ) : (
+            <ul>
+              {items.map((notification) => {
+                const Icon = notificationIcons[notification.type];
+                const to = notification.recipe
+                  ? `/recipes/${notification.recipe.slug}`
+                  : `/profile/${notification.actor.username}`;
+                return (
+                  <li key={notification.id} className="border-b border-line last:border-0">
+                    <Link
+                      to={to}
+                      onClick={() => setOpen(false)}
+                      className="flex items-start gap-3 px-4 py-3 transition-colors hover:bg-sage"
+                    >
+                      <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-sage text-forest">
+                        <Icon className="h-4 w-4" aria-hidden />
+                      </span>
+                      <span className="min-w-0 flex-1">
+                        <span className="block text-sm leading-snug text-ink">
+                          {notificationText(notification)}
+                        </span>
+                        <span className="mt-0.5 block text-xs text-muted">
+                          {timeAgo(notification.createdAt)} ago
+                        </span>
+                      </span>
+                    </Link>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </div>
+      )}
+    </div>
   );
 }
 
@@ -106,6 +249,7 @@ export function NavBar() {
                   <ChefHat className="h-4 w-4" aria-hidden /> Share Recipe
                 </Button>
               </Link>
+              <NotificationBell />
               <div className="relative" ref={menuRef}>
                 <AvatarButton onClick={() => setMenuOpen((v) => !v)} />
                 {menuOpen && (

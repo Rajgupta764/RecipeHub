@@ -1,5 +1,5 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Camera, Pencil, UserPlus, UserRound, UserCheck } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { useForm } from 'react-hook-form';
@@ -8,9 +8,12 @@ import { z } from 'zod';
 import { useAuth } from '../auth/authStore';
 import { Button } from '../../components/ui/Button';
 import { EmptyState } from '../../components/ui/EmptyState';
-import { Skeleton } from '../../components/ui/Skeleton';
+import { RecipeCard } from '../../components/ui/RecipeCard';
+import { RecipeCardSkeleton, Skeleton } from '../../components/ui/Skeleton';
 import { TextField } from '../../components/ui/TextField';
 import { api, getErrorMessage } from '../../lib/api';
+import { fetchUserRecipes, toCardData } from '../../lib/recipes';
+import { listFavorites, listUserAttempts } from '../../lib/social';
 
 interface ProfileView {
   id: string;
@@ -54,6 +57,147 @@ function Stat({ value, label }: { value: number; label: string }) {
   );
 }
 
+function CardGridSkeleton() {
+  return (
+    <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+      {Array.from({ length: 3 }).map((_, i) => (
+        <RecipeCardSkeleton key={i} />
+      ))}
+    </div>
+  );
+}
+
+/** DESIGN §5.6 tab 1 — the cook's public recipes. */
+function ProfileRecipes({ username }: { username: string }) {
+  const query = useQuery({
+    queryKey: ['profile-recipes', username],
+    queryFn: () => fetchUserRecipes(username, { limit: 20 }),
+  });
+
+  if (query.isLoading) return <CardGridSkeleton />;
+  const items = query.data?.items ?? [];
+  if (items.length === 0) {
+    return (
+      <p className="rounded-xl border border-dashed border-line px-4 py-10 text-center text-sm text-muted">
+        No public recipes yet.
+      </p>
+    );
+  }
+  return (
+    <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+      {items.map((recipe) => (
+        <RecipeCard key={recipe.id} recipe={toCardData(recipe)} />
+      ))}
+    </div>
+  );
+}
+
+/** Owner-only "Saved" tab — favorites from /users/me/favorites. */
+function SavedRecipes() {
+  const query = useInfiniteQuery({
+    queryKey: ['favorites'],
+    queryFn: ({ pageParam }) => listFavorites(pageParam),
+    initialPageParam: 1,
+    getNextPageParam: (last) =>
+      last.meta.page < last.meta.totalPages ? last.meta.page + 1 : undefined,
+  });
+
+  const items = query.data?.pages.flatMap((page) => page.items) ?? [];
+  if (query.isLoading) return <CardGridSkeleton />;
+  if (items.length === 0) {
+    return (
+      <p className="rounded-xl border border-dashed border-line px-4 py-10 text-center text-sm text-muted">
+        Nothing saved yet — tap the heart on any recipe to keep it here.
+      </p>
+    );
+  }
+  return (
+    <>
+      <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+        {items.map((recipe) => (
+          <RecipeCard key={recipe.id} recipe={toCardData(recipe)} />
+        ))}
+      </div>
+      {query.hasNextPage && (
+        <div className="mt-6 text-center">
+          <Button
+            variant="ghost"
+            size="sm"
+            loading={query.isFetchingNextPage}
+            onClick={() => void query.fetchNextPage()}
+          >
+            Load more
+          </Button>
+        </div>
+      )}
+    </>
+  );
+}
+
+/** Visitor "Attempts" tab — this cook's cooked-attempt photos. */
+function UserAttempts({ username }: { username: string }) {
+  const query = useQuery({
+    queryKey: ['user-attempts', username],
+    queryFn: () => listUserAttempts(username),
+  });
+
+  if (query.isLoading) {
+    return (
+      <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
+        {Array.from({ length: 4 }).map((_, i) => (
+          <Skeleton key={i} className="aspect-square w-full rounded-xl" />
+        ))}
+      </div>
+    );
+  }
+  const items = query.data?.items ?? [];
+  if (items.length === 0) {
+    return (
+      <p className="rounded-xl border border-dashed border-line px-4 py-10 text-center text-sm text-muted">
+        No attempts shared yet.
+      </p>
+    );
+  }
+  return (
+    <ul className="grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
+      {items.map((attempt) => (
+        <li key={attempt.id} className="overflow-hidden rounded-xl border border-line bg-card">
+          <div className="aspect-square overflow-hidden bg-sage">
+            <img
+              src={attempt.imageUrl}
+              alt={`Attempt by ${attempt.author.name}`}
+              loading="lazy"
+              className="h-full w-full object-cover"
+            />
+          </div>
+          <div className="p-3">
+            {attempt.recipe ? (
+              <Link
+                to={`/recipes/${attempt.recipe.slug}`}
+                className="block truncate text-sm font-semibold text-ink hover:text-forest"
+              >
+                {attempt.recipe.title}
+              </Link>
+            ) : (
+              <p className="text-sm font-semibold text-ink">Cooked attempt</p>
+            )}
+            <p className="mt-0.5 text-xs text-muted">
+              {new Date(attempt.createdAt).toLocaleDateString(undefined, {
+                month: 'short',
+                day: 'numeric',
+                year: 'numeric',
+              })}
+            </p>
+            {attempt.note && (
+              <p className="mt-1 line-clamp-2 text-xs leading-relaxed text-muted">{attempt.note}</p>
+            )}
+          </div>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 export function ProfilePage() {
   const { username } = useParams<{ username: string }>();
   const authUser = useAuth((s) => s.user);
@@ -64,7 +208,15 @@ export function ProfilePage() {
   const isOwner = authUser?.username === username;
   const [editing, setEditing] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
+  const [tab, setTab] = useState<'recipes' | 'saved' | 'attempts'>('recipes');
+  const [lastUsername, setLastUsername] = useState(username);
   const fileInputRef = useRef<HTMLInputElement>(null);
+
+  // Reset the active tab when navigating between profiles (render-time adjust).
+  if (username !== lastUsername) {
+    setLastUsername(username);
+    setTab('recipes');
+  }
 
   const profileQuery = useQuery({
     queryKey: ['profile', username],
@@ -364,6 +516,46 @@ export function ProfilePage() {
             </div>
           </form>
         )}
+      </div>
+
+      {/* Tabs — DESIGN §5.6 */}
+      <div className="mt-10">
+        <div className="flex gap-6 border-b border-line" role="tablist" aria-label="Profile sections">
+          {(isOwner
+            ? [
+                { key: 'recipes' as const, label: 'Recipes' },
+                { key: 'saved' as const, label: 'Saved' },
+              ]
+            : [
+                { key: 'recipes' as const, label: 'Recipes' },
+                { key: 'attempts' as const, label: 'Attempts' },
+              ]
+          ).map((entry) => {
+            const active = entry.key === tab;
+            return (
+              <button
+                key={entry.key}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                onClick={() => setTab(entry.key)}
+                className={`-mb-px cursor-pointer border-b-2 px-1 pb-3 text-sm font-semibold transition-colors ${
+                  active
+                    ? 'border-forest text-forest'
+                    : 'border-transparent text-muted hover:text-ink'
+                }`}
+              >
+                {entry.label}
+              </button>
+            );
+          })}
+        </div>
+
+        <div className="mt-6" role="tabpanel">
+          {tab === 'recipes' && username && <ProfileRecipes username={username} />}
+          {tab === 'saved' && isOwner && <SavedRecipes />}
+          {tab === 'attempts' && username && <UserAttempts username={username} />}
+        </div>
       </div>
     </div>
   );

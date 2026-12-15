@@ -10,6 +10,7 @@ import { HealthModule } from './health/health.module.js';
 import { PrismaModule } from './prisma/prisma.module.js';
 import { RecipesModule } from './recipes/recipes.module.js';
 import { SearchModule } from './search/search.module.js';
+import { SocialModule } from './social/social.module.js';
 import { UsersModule } from './users/users.module.js';
 
 @Module({
@@ -36,6 +37,7 @@ import { UsersModule } from './users/users.module.js';
     AuthModule,
     RecipesModule,
     SearchModule,
+    SocialModule,
     HealthModule,
   ],
   controllers: [AppController],

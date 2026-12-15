@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { weightedScore } from '../common/weighted-score.js';
 import { Prisma } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import {
@@ -65,10 +66,9 @@ function mapCandidateSummary(recipe: CandidateRecipe): RecipeSummary {
   };
 }
 
-/** Rating × log-weight — rewards well-rated recipes without letting one 5★ beat hundreds. */
+/** Bayesian weighted score (SCHEMA 4.12) — same formula as recipe lists (D3). */
 function weightedRating(recipe: CandidateRecipe): number {
-  if (recipe.ratingCount === 0) return 0;
-  return (recipe.ratingSum / recipe.ratingCount) * Math.log1p(recipe.ratingCount);
+  return weightedScore(recipe.ratingSum, recipe.ratingCount);
 }
 
 function totalMin(recipe: CandidateRecipe): number {

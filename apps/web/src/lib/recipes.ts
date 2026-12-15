@@ -59,6 +59,10 @@ export interface RecipeDetail extends RecipeSummary {
   instructions: RecipeInstructionRow[];
   isOwner: boolean;
   isFollowingAuthor?: boolean;
+  /** Signed-in viewers: social state for this recipe (Phase 5). */
+  viewerHasLiked?: boolean;
+  viewerHasFavorite?: boolean;
+  viewerRating?: number | null;
 }
 
 export interface PageMeta {
@@ -163,6 +167,14 @@ export async function searchIngredients(q: string): Promise<IngredientSuggestion
 
 export async function fetchPopularCooks(): Promise<PopularCook[]> {
   return (await api.get<PopularCook[]>('/users/popular')).data;
+}
+
+/** DESIGN §5.6 — a cook's public recipes (profile tab). */
+export async function fetchUserRecipes(
+  username: string,
+  params: { page?: number; limit?: number } = {},
+): Promise<Page<RecipeSummary>> {
+  return (await api.get<Page<RecipeSummary>>(`/users/${username}/recipes`, { params })).data;
 }
 
 /** "What's in My Kitchen?" — match %, missing lists, filters (FEATURES C1–C3). */

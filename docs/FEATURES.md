@@ -270,59 +270,92 @@ Each result card shows: `4/5 ingredients · 80%`, missing chips (`needs: paneer,
 | | |
 |---|---|
 | Endpoint | `POST /api/v1/recipes/:id/like` · `DELETE .../like` |
-| **Acceptance:** one like per user (unique constraint); idempotent; `likeCount` accurate; toggle state in detail response (`viewerHasLiked`). |
+| Returns | `200` → `{ liked, likeCount }` |
+
+**Acceptance criteria:**
+- [x] One like per user (composite PK); double-like is idempotent
+- [x] `likeCount` transactional and accurate on detail
+- [x] Toggle state echoed to signed-in viewer in detail response (`viewerHasLiked`)
 
 ### D2 · Comments (1-level replies)
 
 | | |
 |---|---|
 | Endpoints | `POST /api/v1/recipes/:id/comments` `{ body, parentId? }` · `GET .../comments?page` · `PATCH /api/v1/comments/:id` · `DELETE /api/v1/comments/:id` |
-| **Acceptance:** body 1–1000 chars; `parentId` must be a comment on same recipe; owner edit/delete only; deleted comment shows tombstone or disappears (choose: soft-delete → body replaced with "[deleted]"); listing returns newest-first with reply counts. |
+| Returns | `201` comment · page of comments newest-first with `replyCount`/`replies` · `204` on delete |
+
+**Acceptance criteria:**
+- [x] Body 1–1000 chars (validated)
+- [x] `parentId` must be a top-level comment on the same recipe (reply-to-reply → `400`)
+- [x] Owner-only edit/delete (`403` otherwise)
+- [x] Soft-delete tombstone: still listed, body replaced with "[deleted]", `commentCount` drops
+- [x] Listing returns newest-first with reply counts
 
 ### D3 · Ratings (1–5 + review)
 
 | | |
 |---|---|
 | Endpoint | `POST /api/v1/recipes/:id/ratings` `{ stars: 1-5, review? }` (upsert) |
-| Display formula | `weighted = (v/(v+m))×R + (m/(v+m))×C` where `m`=min votes (e.g. 5), `C`=global mean (e.g. 3.5), `v`=count, `R`=avg |
+| Display formula | `weighted = (v/(v+m))×R + (m/(v+m))×C` where `m`=min votes (5), `C`=global mean (3.5), `v`=count, `R`=avg — `apps/api/src/common/weighted-score.ts` |
 
 **Acceptance:**
-- [ ] One row per (user, recipe); re-rating updates, not duplicates
-- [ ] Detail shows both raw avg (`4.6 (120)`) and count; lists sort by weighted value
-- [ ] User's own rating echoed to client (`viewerRating`)
+- [x] One row per (user, recipe); re-rating updates, not duplicates
+- [x] Detail shows both raw avg (`4.6 (120)`) and count; lists sort by weighted value
+- [x] User's own rating echoed to client (`viewerRating`)
 
 ### D4 · Favorites
 
 | | |
 |---|---|
 | Endpoint | `POST/DELETE /api/v1/recipes/:id/favorite` · `GET /api/v1/users/me/favorites` |
-| **Acceptance:** idempotent toggle; favorites list paginated; removed recipe disappears from list. |
+| Returns | `200` → `{ favorited, favoriteCount }` |
+
+**Acceptance criteria:**
+- [x] Idempotent toggle; `viewerHasFavorite` on detail
+- [x] Favorites list paginated
+- [x] Removed recipe disappears from list
 
 ### D5 · Following feed
 
 | | |
 |---|---|
 | Endpoint | `GET /api/v1/feed/following?page=` |
-| **Acceptance:** returns public recipes from followed users, newest first; empty state message when following nobody; excludes own duplicates issues (recipes appear once). |
+
+**Acceptance criteria:**
+- [x] Returns public recipes from followed users, newest first
+- [x] Empty state when following nobody (frontend: "Follow cooks to build your feed")
+- [x] Each recipe appears once (dedupe)
 
 ### D6 · "I Tried This Recipe" ★
 
 | | |
 |---|---|
-| Endpoint | `POST /api/v1/recipes/:id/attempts` `{ imageFile, note? }` · `GET .../attempts` |
-| **Acceptance:** photo ≤ 5 MB uploaded to Cloudinary; attempt shows author + date + note; appears in recipe detail gallery section; attempt author can delete own attempt. |
+| Endpoint | `POST /api/v1/recipes/:id/attempts` `multipart: file, note?` · `GET .../attempts` · `DELETE /api/v1/attempts/:id` |
+| Returns | `201` attempt (author + date + note + `imageUrl`) |
+
+**Acceptance criteria:**
+- [x] Photo ≤ 5 MB, jpeg/png/webp — stored on disk at `/uploads/attempts/…` (Cloudinary stubbed, same as avatars/covers)
+- [x] Attempt shows author + date + note; appears in recipe detail gallery section
+- [x] Attempt author can delete own attempt (file unlinked from disk)
 
 ### D7 · Share link
 
-- Public recipes get canonical URL `/recipes/:slug` — works without login.
-- **Acceptance:** shared link renders full detail for guests; private → 404 page.
+**Acceptance criteria:**
+- [x] Public recipes get canonical URL `/recipes/:slug` — renders full detail for guests, no login
+- [x] Private recipe → 404 page for non-owners
 
 ### D8 · Report content
 
 | | |
 |---|---|
-| Endpoint | `POST /api/v1/reports` `{ targetType: RECIPE|COMMENT, targetId, reason }` |
-| **Acceptance:** one report per user per target (or allow multiple — choose unique to prevent spam); status starts `PENDING`; no public disclosure of reporter; admin UI optional (P8). |
+| Endpoint | `POST /api/v1/reports` `{ targetType: RECIPE\|COMMENT, targetId, reason }` |
+| Returns | `201` → `{ reported: true }` · duplicate → `409` |
+
+**Acceptance criteria:**
+- [x] One report per user per target (unique constraint prevents spam)
+- [x] Status starts `PENDING`
+- [x] No public disclosure of reporter (response never echoes who reported)
+- [ ] Admin moderation UI (P8)
 
 ---
 

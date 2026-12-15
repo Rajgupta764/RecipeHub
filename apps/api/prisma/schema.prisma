@@ -19,23 +19,41 @@ enum Visibility {
   PRIVATE
 }
 
+enum ReportTarget {
+  RECIPE
+  COMMENT
+}
+
+enum ReportStatus {
+  PENDING
+  REVIEWED
+  RESOLVED
+  DISMISSED
+}
+
 model User {
-  id           String    @id @default(uuid())
-  name         String    @db.VarChar(50)
-  username     String    @unique @db.VarChar(30)
-  email        String    @unique @db.VarChar(255)
-  passwordHash String    @map("password_hash") @db.VarChar(255)
-  bio          String?   @db.VarChar(500)
-  avatarUrl    String?   @map("avatar_url") @db.VarChar(500)
-  interests    String[]  @default([])
-  role         Role      @default(USER)
-  createdAt    DateTime  @default(now()) @map("created_at")
-  updatedAt    DateTime  @updatedAt @map("updated_at")
+  id           String   @id @default(uuid())
+  name         String   @db.VarChar(50)
+  username     String   @unique @db.VarChar(30)
+  email        String   @unique @db.VarChar(255)
+  passwordHash String   @map("password_hash") @db.VarChar(255)
+  bio          String?  @db.VarChar(500)
+  avatarUrl    String?  @map("avatar_url") @db.VarChar(500)
+  interests    String[] @default([])
+  role         Role     @default(USER)
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
 
   refreshTokens RefreshToken[]
-  followers     Follow[]      @relation("follower")
-  following     Follow[]      @relation("following")
+  followers     Follow[]        @relation("follower")
+  following     Follow[]        @relation("following")
   recipes       Recipe[]
+  likes         Like[]
+  favorites     Favorite[]
+  ratings       Rating[]
+  comments      Comment[]
+  attempts      CookedAttempt[]
+  reports       Report[]
 
   @@map("users")
 }
@@ -110,6 +128,8 @@ model Ingredient {
   aliases     IngredientAlias[]
   recipeLinks RecipeIngredient[]
 
+  /// Trigram index for search fallback — declared so Prisma never drops it.
+  @@index([name(ops: raw("gin_trgm_ops"))], type: Gin, map: "ingredients_name_trgm_idx")
   @@map("ingredients")
 }
 
@@ -147,11 +167,16 @@ model Recipe {
   createdAt     DateTime   @default(now()) @map("created_at")
   updatedAt     DateTime   @updatedAt @map("updated_at")
 
-  user        User              @relation(fields: [userId], references: [id], onDelete: Cascade)
-  category    Category          @relation(fields: [categoryId], references: [id])
-  cuisine     Cuisine           @relation(fields: [cuisineId], references: [id])
-  ingredients RecipeIngredient[]
+  user         User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  category     Category           @relation(fields: [categoryId], references: [id])
+  cuisine      Cuisine            @relation(fields: [cuisineId], references: [id])
+  ingredients  RecipeIngredient[]
   instructions Instruction[]
+  likes        Like[]
+  favorites    Favorite[]
+  ratings      Rating[]
+  comments     Comment[]
+  attempts     CookedAttempt[]
 
   @@index([userId])
   @@index([visibility, deletedAt, createdAt])
@@ -160,15 +185,15 @@ model Recipe {
 }
 
 model RecipeIngredient {
-  id           String   @id @default(uuid())
-  recipeId     String   @map("recipe_id")
-  ingredientId String   @map("ingredient_id")
-  nameOverride String?  @map("name_override") @db.VarChar(60)
-  quantity     Decimal  @db.Decimal(8, 2)
-  unit         String   @db.VarChar(20)
-  isOptional   Boolean  @default(false) @map("is_optional")
-  isStaple     Boolean  @default(false) @map("is_staple")
-  position     Int      @default(0)
+  id           String  @id @default(uuid())
+  recipeId     String  @map("recipe_id")
+  ingredientId String  @map("ingredient_id")
+  nameOverride String? @map("name_override") @db.VarChar(60)
+  quantity     Decimal @db.Decimal(8, 2)
+  unit         String  @db.VarChar(20)
+  isOptional   Boolean @default(false) @map("is_optional")
+  isStaple     Boolean @default(false) @map("is_staple")
+  position     Int     @default(0)
 
   recipe     Recipe     @relation(fields: [recipeId], references: [id], onDelete: Cascade)
   ingredient Ingredient @relation(fields: [ingredientId], references: [id])
@@ -179,14 +204,117 @@ model RecipeIngredient {
 }
 
 model Instruction {
-  id        String  @id @default(uuid())
-  recipeId  String  @map("recipe_id")
+  id         String  @id @default(uuid())
+  recipeId   String  @map("recipe_id")
   stepNumber Int
-  text      String  @db.VarChar(2000)
-  imageUrl  String? @map("image_url") @db.VarChar(500)
+  text       String  @db.VarChar(2000)
+  imageUrl   String? @map("image_url") @db.VarChar(500)
 
   recipe Recipe @relation(fields: [recipeId], references: [id], onDelete: Cascade)
 
   @@unique([recipeId, stepNumber])
   @@map("instructions")
+}
+
+/// Composite PK — DB-level duplicate prevention (FR-4.11).
+model Like {
+  userId    String   @map("user_id")
+  recipeId  String   @map("recipe_id")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  recipe Recipe @relation(fields: [recipeId], references: [id], onDelete: Cascade)
+
+  @@id([userId, recipeId])
+  @@index([recipeId])
+  @@map("likes")
+}
+
+/// Composite PK — DB-level duplicate prevention (FR-4.11).
+model Favorite {
+  userId    String   @map("user_id")
+  recipeId  String   @map("recipe_id")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  recipe Recipe @relation(fields: [recipeId], references: [id], onDelete: Cascade)
+
+  @@id([userId, recipeId])
+  @@index([recipeId])
+  @@map("favorites")
+}
+
+/// One row per (user, recipe); re-rating updates (FR-4.4).
+/// stars range 1–5 is also enforced by a DB CHECK (see migration).
+model Rating {
+  userId    String   @map("user_id")
+  recipeId  String   @map("recipe_id")
+  stars     Int
+  review    String?  @db.VarChar(1000)
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  recipe Recipe @relation(fields: [recipeId], references: [id], onDelete: Cascade)
+
+  @@id([userId, recipeId])
+  @@index([recipeId])
+  @@map("ratings")
+}
+
+/// One level of replies only: a reply's parent must have parentId IS NULL.
+model Comment {
+  id        String    @id @default(uuid())
+  recipeId  String    @map("recipe_id")
+  userId    String    @map("user_id")
+  parentId  String?   @map("parent_id")
+  body      String    @db.VarChar(1000)
+  deletedAt DateTime? @map("deleted_at")
+  createdAt DateTime  @default(now()) @map("created_at")
+  updatedAt DateTime  @updatedAt @map("updated_at")
+
+  recipe  Recipe    @relation(fields: [recipeId], references: [id], onDelete: Cascade)
+  user    User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  parent  Comment?  @relation("CommentReplies", fields: [parentId], references: [id], onDelete: Cascade)
+  replies Comment[] @relation("CommentReplies")
+
+  @@index([recipeId, createdAt])
+  @@index([userId])
+  @@map("comments")
+}
+
+/// "I Tried This Recipe" — no uniqueness; a cook may post many attempts.
+model CookedAttempt {
+  id        String   @id @default(uuid())
+  recipeId  String   @map("recipe_id")
+  userId    String   @map("user_id")
+  imageUrl  String   @map("image_url") @db.VarChar(500)
+  note      String?  @db.VarChar(500)
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  recipe Recipe @relation(fields: [recipeId], references: [id], onDelete: Cascade)
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([recipeId, createdAt])
+  @@index([userId])
+  @@map("cooked_attempts")
+}
+
+/// Polymorphic target (RECIPE | COMMENT) — FK enforced in the app layer.
+model Report {
+  id         String       @id @default(uuid())
+  reporterId String       @map("reporter_id")
+  targetType ReportTarget @map("target_type")
+  targetId   String       @map("target_id")
+  reason     String       @db.VarChar(500)
+  status     ReportStatus @default(PENDING)
+  createdAt  DateTime     @default(now()) @map("created_at")
+  updatedAt  DateTime     @updatedAt @map("updated_at")
+
+  reporter User @relation(fields: [reporterId], references: [id], onDelete: Cascade)
+
+  @@unique([reporterId, targetType, targetId])
+  @@index([status, createdAt])
+  @@map("reports")
 }

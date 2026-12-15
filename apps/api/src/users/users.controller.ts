@@ -110,6 +110,14 @@ export class UsersController {
     return result;
   }
 
+  /** DESIGN §5.6 — a cook's public recipes (profile tab). */
+  @Public()
+  @Get(':username/recipes')
+  async userRecipes(@Param('username') username: string, @Query() query: ListRecipesQueryDto) {
+    const profile = await this.users.getProfile(username, null);
+    return this.recipes.list(query, { authorId: profile.id });
+  }
+
   /** Owner view adds email; anonymous or another viewer gets the public shape. */
   @Authenticate({ optional: true })
   @Get(':username')

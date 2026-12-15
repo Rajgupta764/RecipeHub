@@ -8,6 +8,7 @@ import type { Prisma } from '../generated/prisma/client.js';
 import { Visibility } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import type { User } from '../auth/auth-types.js';
+import { WEIGHTED_SCORE_SQL } from '../common/weighted-score.js';
 import { CreateRecipeDto, IngredientInputDto } from './dto/create-recipe.dto.js';
 import { ListRecipesQueryDto } from './dto/list-recipes.query.js';
 import { UpdateRecipeDto } from './dto/update-recipe.dto.js';
@@ -52,6 +53,10 @@ export interface RecipeDetail extends RecipeSummary {
   isOwner: boolean;
   /** Signed-in non-owner viewers: are they following the author? */
   isFollowingAuthor?: boolean;
+  /** Signed-in viewers (owner included): social state for this recipe (Phase 5). */
+  viewerHasLiked?: boolean;
+  viewerHasFavorite?: boolean;
+  viewerRating?: number | null;
 }
 
 export interface Page<T> {
@@ -126,22 +131,27 @@ export class RecipesService {
   constructor(private readonly prisma: PrismaService) {}
 
   // ------------------------------------------------------------------ list
-  async list(query: ListRecipesQueryDto): Promise<Page<RecipeSummary>> {
+  async list(
+    query: ListRecipesQueryDto,
+    opts: { authorId?: string } = {},
+  ): Promise<Page<RecipeSummary>> {
     const page = clampPage(query.page);
     const limit = clampLimit(query.limit);
     const order =
       query.sort === 'popular'
         ? 'r.like_count DESC, r.created_at DESC'
         : query.sort === 'rating'
-          ? '(r.rating_sum::float / NULLIF(r.rating_count, 0)) DESC NULLS LAST, r.created_at DESC'
+          ? `${WEIGHTED_SCORE_SQL} DESC, r.created_at DESC`
           : 'r.created_at DESC';
     const rows = await this.prisma.$queryRawUnsafe<SummaryRow[]>(
       `${SUMMARY_SELECT}
        WHERE r.visibility = 'PUBLIC' AND r.deleted_at IS NULL
+       ${opts.authorId ? 'AND r.user_id = $3' : ''}
        ORDER BY ${order}
        LIMIT $1 OFFSET $2`,
       limit,
       (page - 1) * limit,
+      ...(opts.authorId ? [opts.authorId] : []),
     );
     return {
       items: rows.map(mapSummary),
@@ -203,6 +213,31 @@ export class RecipesService {
       isFollowingAuthor = follow !== null;
     }
 
+    let viewerSocial:
+      | Pick<RecipeDetail, 'viewerHasLiked' | 'viewerHasFavorite' | 'viewerRating'>
+      | undefined;
+    if (viewer) {
+      const [like, favorite, rating] = await Promise.all([
+        this.prisma.like.findUnique({
+          where: { userId_recipeId: { userId: viewer.id, recipeId: recipe.id } },
+          select: { userId: true },
+        }),
+        this.prisma.favorite.findUnique({
+          where: { userId_recipeId: { userId: viewer.id, recipeId: recipe.id } },
+          select: { userId: true },
+        }),
+        this.prisma.rating.findUnique({
+          where: { userId_recipeId: { userId: viewer.id, recipeId: recipe.id } },
+          select: { stars: true },
+        }),
+      ]);
+      viewerSocial = {
+        viewerHasLiked: like !== null,
+        viewerHasFavorite: favorite !== null,
+        viewerRating: rating?.stars ?? null,
+      };
+    }
+
     const detail: RecipeDetail = {
       ...mapSummary({
         ...recipe,
@@ -238,6 +273,7 @@ export class RecipesService {
       })),
       isOwner,
       ...(isFollowingAuthor !== undefined ? { isFollowingAuthor } : {}),
+      ...viewerSocial,
     };
     return detail;
   }
