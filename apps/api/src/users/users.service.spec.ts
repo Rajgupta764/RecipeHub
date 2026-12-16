@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { UsersService } from './users.service.js';
 import type { UsersRepository } from './users.repository.js';
 import type { PrismaService } from '../prisma/prisma.service.js';
+import type { User } from '../auth/auth-types.js';
 
 describe('UsersService', () => {
   let prisma: {
@@ -10,9 +11,11 @@ describe('UsersService', () => {
       upsert: ReturnType<typeof vi.fn>;
       deleteMany: ReturnType<typeof vi.fn>;
       count: ReturnType<typeof vi.fn>;
+      findMany: ReturnType<typeof vi.fn>;
+      groupBy: ReturnType<typeof vi.fn>;
     };
-    user: { findUnique: ReturnType<typeof vi.fn> };
-    recipe: { count: ReturnType<typeof vi.fn> };
+    user: { findUnique: ReturnType<typeof vi.fn>; findMany: ReturnType<typeof vi.fn> };
+    recipe: { count: ReturnType<typeof vi.fn>; groupBy: ReturnType<typeof vi.fn> };
   };
   let repo: {
     findByUsername: ReturnType<typeof vi.fn>;
@@ -26,9 +29,15 @@ describe('UsersService', () => {
 
   beforeEach(() => {
     prisma = {
-      follow: { upsert: vi.fn(), deleteMany: vi.fn(), count: vi.fn() },
-      user: { findUnique: vi.fn() },
-      recipe: { count: vi.fn().mockResolvedValue(0) },
+      follow: {
+        upsert: vi.fn(),
+        deleteMany: vi.fn(),
+        count: vi.fn(),
+        findMany: vi.fn(),
+        groupBy: vi.fn(),
+      },
+      user: { findUnique: vi.fn(), findMany: vi.fn() },
+      recipe: { count: vi.fn().mockResolvedValue(0), groupBy: vi.fn() },
     };
     repo = {
       findByUsername: vi.fn(),
@@ -126,6 +135,45 @@ describe('UsersService', () => {
       const view = await service.getProfile('me', owner);
 
       expect(view.email).toBe('me@example.com');
+    });
+  });
+
+  describe('popular', () => {
+    const cook = { id: 'u1', name: 'A', username: 'a', avatarUrl: null };
+
+    beforeEach(() => {
+      prisma.user.findMany.mockResolvedValue([cook]);
+      prisma.recipe.groupBy.mockResolvedValue([{ userId: 'u1', _count: { _all: 2 } }]);
+      prisma.follow.groupBy.mockResolvedValue([]);
+      prisma.follow.findMany.mockResolvedValue([]);
+    });
+
+    it('anonymous viewer gets cooks with no isFollowing field', async () => {
+      const list = await service.popular(null);
+
+      expect(list).toHaveLength(1);
+      expect(list[0]).toMatchObject({ id: 'u1', recipesCount: 2, followersCount: 0 });
+      expect(list[0]).not.toHaveProperty('isFollowing');
+      expect(prisma.follow.findMany).not.toHaveBeenCalled();
+    });
+
+    it('signed-in viewer gets isFollowing=true for cooks they follow', async () => {
+      prisma.follow.findMany.mockResolvedValue([{ followingId: 'u1' }]);
+
+      const list = await service.popular({ id: me } as unknown as User);
+
+      expect(list[0].isFollowing).toBe(true);
+      expect(prisma.follow.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { followerId: me, followingId: { in: ['u1'] } },
+        }),
+      );
+    });
+
+    it('signed-in viewer gets isFollowing=false for cooks they do not follow', async () => {
+      const list = await service.popular({ id: me } as unknown as User);
+
+      expect(list[0].isFollowing).toBe(false);
     });
   });
 });

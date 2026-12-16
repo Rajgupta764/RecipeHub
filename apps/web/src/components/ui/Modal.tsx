@@ -63,22 +63,22 @@ export function Modal({ open, title, onClose, children, footer }: ModalProps) {
         aria-modal="true"
         aria-label={title}
         tabIndex={-1}
-        className="max-h-[85vh] w-full max-w-lg overflow-y-auto rounded-2xl border border-line bg-card shadow-soft outline-none"
+        className="max-h-[85vh] w-full max-w-lg overflow-y-auto rounded-2xl border border-forest/10 bg-card shadow-soft outline-none"
       >
-        <div className="flex items-center justify-between gap-4 border-b border-line px-6 py-4">
-          <h2 className="font-heading text-xl font-semibold text-ink">{title}</h2>
+        <div className="flex items-center justify-between gap-4 border-b border-forest/10 px-6 py-4">
+          <h2 className="font-heading text-xl font-semibold text-ink-deep">{title}</h2>
           <button
             type="button"
             aria-label="Close"
             onClick={onClose}
-            className="cursor-pointer rounded-full p-1.5 text-muted transition-colors hover:bg-sage hover:text-ink"
+            className="cursor-pointer rounded-full p-1.5 text-muted-grey transition-colors hover:bg-tint hover:text-ink-deep"
           >
             <X className="h-5 w-5" aria-hidden />
           </button>
         </div>
         <div className="px-6 py-5">{children}</div>
         {footer && (
-          <div className="flex justify-end gap-3 border-t border-line px-6 py-4">{footer}</div>
+          <div className="flex justify-end gap-3 border-t border-forest/10 px-6 py-4">{footer}</div>
         )}
       </div>
     </div>

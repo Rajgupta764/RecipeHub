@@ -6,6 +6,7 @@ import { useAuth } from '../auth/authStore';
 import { Button } from '../../components/ui/Button';
 import { EmptyState } from '../../components/ui/EmptyState';
 import { FollowButton } from '../../components/ui/FollowButton';
+import { PageHeader } from '../../components/ui/PageHeader';
 import { RecipeCard } from '../../components/ui/RecipeCard';
 import { RecipeCardSkeleton, Skeleton } from '../../components/ui/Skeleton';
 import { getErrorMessage } from '../../lib/api';
@@ -48,17 +49,17 @@ function FeedCard({ recipe }: { recipe: RecipeSummary }) {
   }
 
   return (
-    <article className="overflow-hidden rounded-card border border-line bg-card">
+    <article className="overflow-hidden rounded-card border border-forest/10 bg-card">
       <div className="flex items-center gap-3 p-4">
         <Link to={`/profile/${recipe.author.username}`} aria-label={`${recipe.author.name}'s profile`}>
           {recipe.author.avatarUrl ? (
             <img
               src={recipe.author.avatarUrl}
               alt=""
-              className="h-10 w-10 rounded-full object-cover ring-2 ring-sage"
+              className="h-10 w-10 rounded-full object-cover ring-2 ring-forest/10"
             />
           ) : (
-            <span className="flex h-10 w-10 items-center justify-center rounded-full bg-sage font-semibold text-forest">
+            <span className="flex h-10 w-10 items-center justify-center rounded-full bg-tint font-semibold text-forest-deep">
               {recipe.author.name.charAt(0).toUpperCase()}
             </span>
           )}
@@ -66,18 +67,18 @@ function FeedCard({ recipe }: { recipe: RecipeSummary }) {
         <div className="min-w-0 flex-1">
           <Link
             to={`/profile/${recipe.author.username}`}
-            className="truncate text-sm font-semibold text-ink hover:text-forest"
+            className="truncate text-sm font-semibold text-ink-deep hover:text-forest-deep"
           >
             {recipe.author.name}
           </Link>
-          <p className="truncate text-xs text-muted">
+          <p className="truncate text-xs text-muted-grey">
             {recipe.category.name} · {timeAgo(recipe.createdAt)}
           </p>
         </div>
       </div>
 
       <Link to={`/recipes/${recipe.slug}`} className="block">
-        <div className="relative h-64 overflow-hidden bg-sage">
+        <div className="relative h-64 overflow-hidden bg-tint">
           {recipe.coverImageUrl ? (
             <img
               src={recipe.coverImageUrl}
@@ -86,7 +87,7 @@ function FeedCard({ recipe }: { recipe: RecipeSummary }) {
               className="h-full w-full object-cover transition-transform duration-200 hover:scale-105"
             />
           ) : (
-            <div className="flex h-full items-center justify-center text-sm text-muted">
+            <div className="flex h-full items-center justify-center text-sm text-muted-grey">
               No photo yet
             </div>
           )}
@@ -94,7 +95,7 @@ function FeedCard({ recipe }: { recipe: RecipeSummary }) {
       </Link>
 
       <div className="p-4">
-        <div className="flex items-center gap-4 text-sm text-ink">
+        <div className="flex items-center gap-4 text-sm text-ink-deep">
           <button
             type="button"
             aria-label={liked ? 'Unlike recipe' : 'Like recipe'}
@@ -111,7 +112,7 @@ function FeedCard({ recipe }: { recipe: RecipeSummary }) {
           </button>
           <Link
             to={`/recipes/${recipe.slug}#reviews`}
-            className="flex items-center gap-1.5 text-muted hover:text-ink"
+            className="flex items-center gap-1.5 text-muted-grey hover:text-ink-deep"
           >
             <MessageCircle className="h-5 w-5" aria-hidden />
             {recipe.commentCount}
@@ -124,22 +125,22 @@ function FeedCard({ recipe }: { recipe: RecipeSummary }) {
           </p>
         )}
 
-        <p className="mt-3 text-sm text-muted">
-          <span className="font-semibold text-ink">{likeCount} like{likeCount === 1 ? '' : 's'}</span>
+        <p className="mt-3 text-sm text-muted-grey">
+          <span className="font-semibold text-ink-deep">{likeCount} like{likeCount === 1 ? '' : 's'}</span>
         </p>
 
         <p className="mt-1 leading-relaxed">
-          <Link to={`/recipes/${recipe.slug}`} className="font-semibold text-ink hover:text-forest">
+          <Link to={`/recipes/${recipe.slug}`} className="font-semibold text-ink-deep hover:text-forest-deep">
             {recipe.title}
           </Link>
           {recipe.description && (
-            <span className="text-muted"> — {recipe.description}</span>
+            <span className="text-muted-grey"> — {recipe.description}</span>
           )}
         </p>
 
         <Link
           to={`/recipes/${recipe.slug}#reviews`}
-          className="mt-2 inline-block text-sm text-muted hover:text-forest"
+          className="mt-2 inline-block text-sm text-muted-grey hover:text-forest-deep"
         >
           View all {recipe.commentCount} comment{recipe.commentCount === 1 ? '' : 's'}
         </Link>
@@ -182,12 +183,20 @@ export function CommunityPage() {
   const discover = discoverQuery.data?.pages.flatMap((page) => page.items) ?? [];
 
   return (
-    <div className="container-page section">
-      <p className="eyebrow">— Community</p>
-      <h1 className="mt-2 text-3xl font-semibold lg:text-4xl">From kitchens like yours</h1>
-
+    <>
+      <PageHeader
+        eyebrow="Community"
+        title={
+          <>
+            From kitchens <span className="italic text-accent-green">like yours</span>
+          </>
+        }
+        description="Follow cooks you love, see what they're making, and share your own creations."
+        crumbs={[{ label: 'Community' }]}
+      />
+      <div className="container-page section">
       {/* Tab pills */}
-      <div className="mt-6 inline-flex rounded-full border border-line bg-card p-1">
+      <div className="mt-6 inline-flex rounded-full border border-forest/10 bg-card p-1">
         {(['following', 'discover'] as const).map((value) => (
           <button
             key={value}
@@ -195,7 +204,7 @@ export function CommunityPage() {
             onClick={() => setTab(value)}
             aria-pressed={tab === value}
             className={`cursor-pointer rounded-full px-5 py-2 text-sm font-semibold capitalize transition-colors ${
-              tab === value ? 'bg-forest text-cream' : 'text-muted hover:text-ink'
+              tab === value ? 'bg-forest-deep text-white' : 'text-muted-grey hover:text-ink-deep'
             }`}
           >
             {value}
@@ -289,8 +298,8 @@ export function CommunityPage() {
 
         {/* Popular cooks sidebar */}
         <aside className="lg:sticky lg:top-24 lg:h-fit">
-          <div className="rounded-panel border border-line bg-card p-5">
-            <p className="text-xs font-semibold uppercase tracking-[0.08em] text-forest">
+          <div className="rounded-panel border border-forest/10 bg-card p-5">
+            <p className="text-xs font-semibold uppercase tracking-[0.08em] text-forest-deep">
               Popular cooks
             </p>
             {popularQuery.isLoading ? (
@@ -300,7 +309,7 @@ export function CommunityPage() {
                 ))}
               </div>
             ) : (popularQuery.data ?? []).length === 0 ? (
-              <p className="mt-4 text-sm text-muted">No cooks to show yet.</p>
+              <p className="mt-4 text-sm text-muted-grey">No cooks to show yet.</p>
             ) : (
               <ul className="mt-4 space-y-4">
                 {(popularQuery.data ?? []).map((cook) => (
@@ -317,7 +326,7 @@ export function CommunityPage() {
                           className="h-10 w-10 rounded-full object-cover"
                         />
                       ) : (
-                        <span className="flex h-10 w-10 items-center justify-center rounded-full bg-sage font-semibold text-forest">
+                        <span className="flex h-10 w-10 items-center justify-center rounded-full bg-tint font-semibold text-forest-deep">
                           {cook.name.charAt(0).toUpperCase()}
                         </span>
                       )}
@@ -325,15 +334,16 @@ export function CommunityPage() {
                     <div className="min-w-0 flex-1">
                       <Link
                         to={`/profile/${cook.username}`}
-                        className="block truncate text-sm font-semibold text-ink hover:text-forest"
+                        className="block truncate text-sm font-semibold text-ink-deep hover:text-forest-deep"
                       >
                         {cook.name}
                       </Link>
-                      <p className="truncate text-xs text-muted">
-                        {cook.recipesCount} recipes · {cook.followersCount} followers
+                      <p className="truncate text-xs text-muted-grey">
+                        {cook.recipesCount} recipe{cook.recipesCount === 1 ? '' : 's'} ·{' '}
+                        {cook.followersCount} follower{cook.followersCount === 1 ? '' : 's'}
                       </p>
                     </div>
-                    <FollowButton userId={cook.id} />
+                    <FollowButton userId={cook.id} initialFollowing={cook.isFollowing} />
                   </li>
                 ))}
               </ul>
@@ -341,6 +351,7 @@ export function CommunityPage() {
           </div>
         </aside>
       </div>
-    </div>
+      </div>
+    </>
   );
 }

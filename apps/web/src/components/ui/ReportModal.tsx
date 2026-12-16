@@ -57,7 +57,7 @@ export function ReportModal({ open, targetType, targetId, label, onClose }: Repo
         </>
       }
     >
-      <label htmlFor="report-reason" className="block text-sm font-semibold text-ink">
+      <label htmlFor="report-reason" className="block text-sm font-semibold text-ink-deep">
         Why are you reporting it?
       </label>
       <textarea
@@ -66,9 +66,9 @@ export function ReportModal({ open, targetType, targetId, label, onClose }: Repo
         value={reason}
         onChange={(event) => setReason(event.target.value)}
         placeholder="Spam, harassment, unsafe content…"
-        className="mt-1.5 w-full rounded-xl border border-line bg-card px-4 py-3 text-base text-ink outline-none transition-shadow placeholder:text-muted/70 focus:ring-2 focus:ring-forest"
+        className="mt-1.5 w-full rounded-xl border border-forest/10 bg-card px-4 py-3 text-base text-ink-deep outline-none transition-shadow placeholder:text-muted-grey/70 focus:ring-2 focus:ring-accent-green"
       />
-      <p className="mt-1.5 text-xs text-muted">
+      <p className="mt-1.5 text-xs text-muted-grey">
         Reports are reviewed by moderators. The reported cook never sees who reported them.
       </p>
       {error && (

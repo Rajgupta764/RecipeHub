@@ -1,12 +1,13 @@
 import { useQuery } from '@tanstack/react-query';
 import {
+  ArrowRight,
   Bell,
   Camera,
   ChefHat,
   Heart,
   LogOut,
-  MessageSquare,
   Menu,
+  MessageSquare,
   NotebookPen,
   Search,
   Star,
@@ -14,19 +15,11 @@ import {
   UserRound,
   X,
 } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { type ReactNode, useEffect, useSyncExternalStore, useRef, useState } from 'react';
+import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../features/auth/authStore';
 import { listNotifications, type NotificationView } from '../../lib/social';
 import { Button } from '../ui/Button';
-import { PillNav, type PillNavItem } from '../ui/PillNav';
-
-const navItems: PillNavItem[] = [
-  { to: '/', label: 'Discover', end: true },
-  { to: '/search', label: 'Search' },
-  { to: '/planner', label: 'Planner' },
-  { to: '/community', label: 'Community' },
-];
 
 function initials(name: string): string {
   return name
@@ -48,12 +41,12 @@ function AvatarButton({ onClick }: { onClick: () => void }) {
       onClick={onClick}
       aria-label="Account menu"
       aria-haspopup="menu"
-      className="cursor-pointer overflow-hidden rounded-full ring-2 ring-sage transition-shadow hover:ring-forest"
+      className="cursor-pointer overflow-hidden rounded-full ring-2 ring-forest/10 transition-shadow hover:ring-forest-deep"
     >
       {user.avatarUrl ? (
         <img src={user.avatarUrl} alt="" className="h-9 w-9 object-cover" />
       ) : (
-        <span className="flex h-9 w-9 items-center justify-center bg-forest text-xs font-semibold text-cream">
+        <span className="flex h-9 w-9 items-center justify-center bg-forest-deep text-xs font-semibold text-white">
           {initials(user.name)}
         </span>
       )}
@@ -132,7 +125,7 @@ function NotificationBell() {
         aria-label="Notifications"
         aria-expanded={open}
         onClick={() => setOpen((v) => !v)}
-        className="relative cursor-pointer rounded-full p-2 text-ink transition-colors hover:bg-sage"
+        className="relative cursor-pointer rounded-full p-2 text-ink-deep transition-colors hover:bg-tint"
       >
         <Bell className="h-5 w-5" aria-hidden />
         {items.length > 0 && (
@@ -143,12 +136,12 @@ function NotificationBell() {
         )}
       </button>
       {open && (
-        <div className="absolute right-0 top-12 max-h-[70vh] w-80 overflow-y-auto rounded-xl border border-line bg-card shadow-soft">
-          <div className="border-b border-line px-4 py-3">
-            <p className="text-sm font-semibold text-ink">Notifications</p>
+        <div className="absolute right-0 top-12 max-h-[70vh] w-80 overflow-y-auto rounded-xl border border-forest/10 bg-card shadow-chip">
+          <div className="border-b border-forest/10 px-4 py-3">
+            <p className="text-sm font-semibold text-ink-deep">Notifications</p>
           </div>
           {items.length === 0 ? (
-            <p className="px-4 py-6 text-center text-sm text-muted">
+            <p className="px-4 py-6 text-center text-sm text-muted-grey">
               Nothing yet — likes and comments on your recipes show up here.
             </p>
           ) : (
@@ -159,20 +152,20 @@ function NotificationBell() {
                   ? `/recipes/${notification.recipe.slug}`
                   : `/profile/${notification.actor.username}`;
                 return (
-                  <li key={notification.id} className="border-b border-line last:border-0">
+                  <li key={notification.id} className="border-b border-forest/10 last:border-0">
                     <Link
                       to={to}
                       onClick={() => setOpen(false)}
-                      className="flex items-start gap-3 px-4 py-3 transition-colors hover:bg-sage"
+                      className="flex items-start gap-3 px-4 py-3 transition-colors hover:bg-tint"
                     >
-                      <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-sage text-forest">
+                      <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-sage text-forest-deep">
                         <Icon className="h-4 w-4" aria-hidden />
                       </span>
                       <span className="min-w-0 flex-1">
-                        <span className="block text-sm leading-snug text-ink">
+                        <span className="block text-sm leading-snug text-ink-deep">
                           {notificationText(notification)}
                         </span>
-                        <span className="mt-0.5 block text-xs text-muted">
+                        <span className="mt-0.5 block text-xs text-muted-grey">
                           {timeAgo(notification.createdAt)} ago
                         </span>
                       </span>
@@ -188,6 +181,44 @@ function NotificationBell() {
   );
 }
 
+function navLinkCls(isActive: boolean): string {
+  return `rounded-full px-4 py-2 text-sm font-medium transition-colors ${
+    isActive
+      ? 'bg-forest-deep text-white'
+      : 'text-ink-deep/75 hover:bg-tint hover:text-forest-deep'
+  }`;
+}
+
+const navLinks = [
+  { to: '/', label: 'Discover', end: true },
+  { to: '/search', label: 'Search', end: false },
+  { to: '/planner', label: 'Planner', end: false },
+  { to: '/community', label: 'Community', end: false },
+];
+
+function MobileLink({
+  to,
+  end,
+  onNavigate,
+  children,
+}: {
+  to: string;
+  end?: boolean;
+  onNavigate: () => void;
+  children: ReactNode;
+}) {
+  return (
+    <NavLink to={to} end={end} onClick={onNavigate} className={({ isActive }) => navLinkCls(isActive)}>
+      {children}
+    </NavLink>
+  );
+}
+
+function subscribeScroll(callback: () => void): () => void {
+  window.addEventListener('scroll', callback, { passive: true });
+  return () => window.removeEventListener('scroll', callback);
+}
+
 export function NavBar() {
   const [open, setOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
@@ -195,7 +226,15 @@ export function NavBar() {
   const status = useAuth((s) => s.status);
   const logout = useAuth((s) => s.logout);
   const navigate = useNavigate();
+  const { pathname } = useLocation();
   const menuRef = useRef<HTMLDivElement>(null);
+
+  const isHome = pathname === '/';
+  const scrolled = useSyncExternalStore(
+    subscribeScroll,
+    () => window.scrollY > 24,
+    () => false,
+  );
 
   useEffect(() => {
     if (!menuOpen) return;
@@ -217,55 +256,97 @@ export function NavBar() {
 
   async function onLogout() {
     setMenuOpen(false);
+    setOpen(false);
     await logout();
     navigate('/');
   }
 
+  const closeMobile = () => setOpen(false);
+
+  const overlay = isHome && !scrolled;
+  const headerCls = overlay
+    ? 'sticky top-0 z-40 bg-transparent'
+    : 'sticky top-0 z-40 bg-cream-warm/95 backdrop-blur';
+
   return (
-    <header className="sticky top-0 z-40 border-b border-line bg-card/95 backdrop-blur">
-      <div className="container-page flex h-16 items-center justify-between gap-4 lg:h-[72px]">
-        <Link to="/" className="flex items-center gap-2.5" aria-label="RecipeHub home">
-          <span className="flex h-9 w-9 items-center justify-center rounded-full bg-forest text-cream">
-            <ChefHat className="h-5 w-5" aria-hidden />
-          </span>
-          <span className="font-heading text-xl font-semibold text-forest">RecipeHub</span>
-        </Link>
+    <header className={headerCls}>
+      <div className="flex items-center justify-between gap-3 px-6 py-3 lg:px-14 xl:px-16">
+        {/* Left pill — logo + primary nav + hamburger */}
+        <div className="flex h-12 items-center gap-2 rounded-full bg-card py-1.5 pl-1.5 pr-3 shadow-chip lg:gap-1 lg:pr-2">
+          <Link
+            to="/"
+            className="flex shrink-0 items-center gap-2 rounded-full py-1 pl-1 pr-2"
+            aria-label="RecipeHub home"
+          >
+            <span className="flex h-9 w-9 items-center justify-center rounded-full bg-forest-deep text-white">
+              <ChefHat className="h-5 w-5" aria-hidden />
+            </span>
+            <span className="font-heading text-lg font-semibold leading-none text-ink-deep lg:text-xl">
+              Recipe<span className="text-accent-green">Hub</span>
+            </span>
+          </Link>
 
-        <PillNav items={navItems} className="hidden md:block" />
+          <nav className="hidden items-center gap-1 lg:flex" aria-label="Main">
+            {navLinks.map((link) => (
+              <NavLink key={link.to} to={link.to} end={link.end} className={({ isActive }) => navLinkCls(isActive)}>
+                {link.label}
+              </NavLink>
+            ))}
+          </nav>
 
-        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            aria-label={open ? 'Close menu' : 'Open menu'}
+            aria-expanded={open}
+            onClick={() => setOpen((v) => !v)}
+            className="ml-auto cursor-pointer rounded-full p-2 text-ink-deep hover:bg-tint lg:hidden"
+          >
+            {open ? (
+              <X className="h-5 w-5" aria-hidden />
+            ) : (
+              <Menu className="h-5 w-5" aria-hidden />
+            )}
+          </button>
+        </div>
+
+        {/* Right pill — search icon | divider | auth */}
+        <div className="hidden h-12 items-center gap-1 rounded-full bg-card py-1.5 pl-1.5 pr-1.5 shadow-chip sm:flex">
           <Link
             to="/search"
             aria-label="Search recipes"
-            className="hidden rounded-full p-2 text-ink transition-colors duration-150 hover:bg-sage sm:block"
+            className="rounded-full p-2.5 text-ink-deep transition-colors hover:bg-tint"
           >
             <Search className="h-5 w-5" aria-hidden />
           </Link>
+          <span className="h-5 w-px bg-forest/10" aria-hidden />
 
           {status === 'authenticated' && user ? (
             <>
-              <Link to="/create" className="hidden sm:block">
-                <Button size="sm">
-                  <ChefHat className="h-4 w-4" aria-hidden /> Share Recipe
-                </Button>
-              </Link>
               <NotificationBell />
               <div className="relative" ref={menuRef}>
                 <AvatarButton onClick={() => setMenuOpen((v) => !v)} />
                 {menuOpen && (
                   <div
                     role="menu"
-                    className="absolute right-0 top-12 w-52 overflow-hidden rounded-xl border border-line bg-card shadow-soft"
+                    className="absolute right-0 top-12 w-52 overflow-hidden rounded-xl border border-forest/10 bg-card shadow-chip"
                   >
-                    <div className="border-b border-line px-4 py-3">
-                      <p className="truncate text-sm font-semibold text-ink">{user.name}</p>
-                      <p className="truncate text-xs text-muted">@{user.username}</p>
+                    <div className="border-b border-forest/10 px-4 py-3">
+                      <p className="truncate text-sm font-semibold text-ink-deep">{user.name}</p>
+                      <p className="truncate text-xs text-muted-grey">@{user.username}</p>
                     </div>
+                    <Link
+                      to="/create"
+                      role="menuitem"
+                      onClick={() => setMenuOpen(false)}
+                      className="flex items-center gap-2 px-4 py-2.5 text-sm text-ink-deep hover:bg-tint"
+                    >
+                      <ChefHat className="h-4 w-4" aria-hidden /> Share a recipe
+                    </Link>
                     <Link
                       to={`/profile/${user.username}`}
                       role="menuitem"
                       onClick={() => setMenuOpen(false)}
-                      className="flex items-center gap-2 px-4 py-2.5 text-sm text-ink hover:bg-sage"
+                      className="flex items-center gap-2 px-4 py-2.5 text-sm text-ink-deep hover:bg-tint"
                     >
                       <UserRound className="h-4 w-4" aria-hidden /> Profile
                     </Link>
@@ -273,7 +354,7 @@ export function NavBar() {
                       to="/my-recipes"
                       role="menuitem"
                       onClick={() => setMenuOpen(false)}
-                      className="flex items-center gap-2 px-4 py-2.5 text-sm text-ink hover:bg-sage"
+                      className="flex items-center gap-2 px-4 py-2.5 text-sm text-ink-deep hover:bg-tint"
                     >
                       <NotebookPen className="h-4 w-4" aria-hidden /> My recipes
                     </Link>
@@ -281,7 +362,7 @@ export function NavBar() {
                       type="button"
                       role="menuitem"
                       onClick={onLogout}
-                      className="flex w-full cursor-pointer items-center gap-2 px-4 py-2.5 text-sm text-terracotta hover:bg-sage"
+                      className="flex w-full cursor-pointer items-center gap-2 px-4 py-2.5 text-sm text-terracotta hover:bg-tint"
                     >
                       <LogOut className="h-4 w-4" aria-hidden /> Log out
                     </button>
@@ -291,85 +372,88 @@ export function NavBar() {
             </>
           ) : (
             <>
-              <Link to="/login" className="hidden sm:block">
-                <Button variant="ghost" size="sm">
-                  Log in
-                </Button>
+              <Link
+                to="/login"
+                className="rounded-full px-3.5 py-2 text-sm font-semibold text-ink-deep transition-colors hover:text-forest-deep"
+              >
+                Log in
               </Link>
-              <Link to="/register" className="hidden sm:block">
-                <Button size="sm">Join free</Button>
+              <Link
+                to="/register"
+                className="inline-flex items-center gap-1.5 rounded-full bg-forest-deep py-2 pl-4 pr-3.5 text-sm font-semibold text-white transition-colors hover:bg-forest-night"
+              >
+                Join free
+                <ArrowRight className="h-3.5 w-3.5" aria-hidden />
               </Link>
             </>
           )}
-
-          <button
-            type="button"
-            aria-label={open ? 'Close menu' : 'Open menu'}
-            aria-expanded={open}
-            onClick={() => setOpen((v) => !v)}
-            className="cursor-pointer rounded-full p-2 text-ink hover:bg-sage md:hidden"
-          >
-            {open ? <X className="h-5 w-5" aria-hidden /> : <Menu className="h-5 w-5" aria-hidden />}
-          </button>
         </div>
       </div>
 
+      {/* Mobile drawer */}
       {open && (
-        <div className="border-t border-line bg-card px-4 py-4 md:hidden">
-          <PillNav
-            items={navItems}
-            ariaLabel="Mobile"
-            orientation="vertical"
-            onNavigate={() => setOpen(false)}
-          />
-          <div className="mt-4 flex gap-2 px-2">
-            {status === 'authenticated' && user ? (
-              <>
-                <Link to="/create" onClick={() => setOpen(false)} className="flex-1">
-                  <Button size="sm" className="w-full">
-                    <ChefHat className="h-4 w-4" aria-hidden /> Share Recipe
+        <div className="px-6 pb-3 lg:hidden">
+          <div className="rounded-card border border-forest/10 bg-card p-4 shadow-chip">
+            <nav className="flex flex-col gap-0.5" aria-label="Mobile">
+              {navLinks.map((link) => (
+                <MobileLink key={link.to} to={link.to} end={link.end} onNavigate={closeMobile}>
+                  {link.label}
+                </MobileLink>
+              ))}
+            </nav>
+
+            <div className="mt-4 flex gap-2 border-t border-forest/10 pt-4">
+              {status === 'authenticated' && user ? (
+                <>
+                  <Link to="/create" onClick={closeMobile} className="flex-1">
+                    <Button size="sm" className="w-full !bg-forest-deep hover:!bg-forest-night">
+                      <ChefHat className="h-4 w-4" aria-hidden /> Share Recipe
+                    </Button>
+                  </Link>
+                  <Link
+                    to={`/profile/${user.username}`}
+                    onClick={closeMobile}
+                    className="flex-1"
+                  >
+                    <Button variant="outline" size="sm" className="w-full">
+                      Profile
+                    </Button>
+                  </Link>
+                  <Link to="/my-recipes" onClick={closeMobile} className="flex-1">
+                    <Button variant="ghost" size="sm" className="w-full">
+                      My recipes
+                    </Button>
+                  </Link>
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    className="flex-1"
+                    onClick={() => {
+                      closeMobile();
+                      void onLogout();
+                    }}
+                  >
+                    Log out
                   </Button>
-                </Link>
-                <Link
-                  to={`/profile/${user.username}`}
-                  onClick={() => setOpen(false)}
-                  className="flex-1"
-                >
-                  <Button variant="outline" size="sm" className="w-full">
-                    Profile
-                  </Button>
-                </Link>
-                <Link to="/my-recipes" onClick={() => setOpen(false)} className="flex-1">
-                  <Button variant="ghost" size="sm" className="w-full">
-                    My recipes
-                  </Button>
-                </Link>
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  className="flex-1"
-                  onClick={() => {
-                    setOpen(false);
-                    void onLogout();
-                  }}
-                >
-                  Log out
-                </Button>
-              </>
-            ) : (
-              <>
-                <Link to="/login" onClick={() => setOpen(false)} className="flex-1">
-                  <Button variant="outline" size="sm" className="w-full">
-                    Log in
-                  </Button>
-                </Link>
-                <Link to="/register" onClick={() => setOpen(false)} className="flex-1">
-                  <Button size="sm" className="w-full">
-                    Join free
-                  </Button>
-                </Link>
-              </>
-            )}
+                </>
+              ) : (
+                <>
+                  <Link to="/login" onClick={closeMobile} className="flex-1">
+                    <Button variant="outline" size="sm" className="w-full">
+                      Log in
+                    </Button>
+                  </Link>
+                  <Link to="/register" onClick={closeMobile} className="flex-1">
+                    <Button
+                      size="sm"
+                      className="w-full !bg-forest-deep hover:!bg-forest-night"
+                    >
+                      Join free
+                    </Button>
+                  </Link>
+                </>
+              )}
+            </div>
           </div>
         </div>
       )}

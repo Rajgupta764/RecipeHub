@@ -24,6 +24,7 @@ import { FollowButton } from '../../components/ui/FollowButton';
 import { RatingStars } from '../../components/ui/RatingStars';
 import { ReportModal } from '../../components/ui/ReportModal';
 import { Skeleton } from '../../components/ui/Skeleton';
+import { SmartImage } from '../../components/ui/SmartImage';
 import { fetchRecipe } from '../../lib/recipes';
 import { favoriteRecipe, likeRecipe, unfavoriteRecipe, unlikeRecipe } from '../../lib/social';
 import { AttemptsSection } from './AttemptsSection';
@@ -120,7 +121,7 @@ export function RecipeDetailPage() {
           description="This recipe may have been removed, or the link is wrong."
         />
         <div className="mt-6 text-center">
-          <Link to="/" className="text-sm font-semibold text-forest hover:underline">
+          <Link to="/" className="text-sm font-semibold text-forest-deep hover:underline">
             Back to Discover
           </Link>
         </div>
@@ -160,19 +161,23 @@ export function RecipeDetailPage() {
   return (
     <div className="container-page section">
       {/* Hero — DESIGN §5.3 */}
-      <div className="relative h-[360px] overflow-hidden rounded-panel bg-sage lg:h-[480px]">
+      <div className="relative h-[360px] overflow-hidden rounded-panel bg-tint lg:h-[480px]">
         {recipe.coverImageUrl ? (
-          <img
+          <SmartImage
             src={recipe.coverImageUrl}
             alt={recipe.title}
             className="h-full w-full object-cover"
+            fallbackIcon={<Utensils className="h-12 w-12" aria-hidden />}
           />
         ) : (
-          <div className="flex h-full items-center justify-center text-muted">No photo yet</div>
+          <div className="flex h-full flex-col items-center justify-center gap-2 text-muted-grey">
+            <Utensils className="h-10 w-10 text-forest/30" aria-hidden />
+            No photo yet
+          </div>
         )}
 
         {recipe.visibility === 'PRIVATE' && (
-          <span className="absolute left-4 top-4 rounded-full bg-forest px-4 py-1.5 text-xs font-semibold uppercase tracking-wide text-cream">
+          <span className="absolute left-4 top-4 rounded-full bg-forest-deep px-4 py-1.5 text-xs font-semibold uppercase tracking-wide text-white">
             Private
           </span>
         )}
@@ -183,7 +188,7 @@ export function RecipeDetailPage() {
             aria-label={liked ? 'Unlike recipe' : 'Like recipe'}
             aria-pressed={liked}
             onClick={guard(() => likeMutation.mutate(!liked))}
-            className="cursor-pointer rounded-full bg-card p-2.5 text-ink shadow-soft transition-colors hover:bg-sage"
+            className="cursor-pointer rounded-full bg-card p-2.5 text-ink-deep shadow-soft transition-colors hover:bg-tint"
           >
             <Heart
               className={`h-5 w-5 ${liked ? 'fill-terracotta text-terracotta' : ''}`}
@@ -195,10 +200,10 @@ export function RecipeDetailPage() {
             aria-label={favorited ? 'Remove from saved' : 'Save recipe'}
             aria-pressed={favorited}
             onClick={guard(() => favoriteMutation.mutate(!favorited))}
-            className="cursor-pointer rounded-full bg-card p-2.5 text-ink shadow-soft transition-colors hover:bg-sage"
+            className="cursor-pointer rounded-full bg-card p-2.5 text-ink-deep shadow-soft transition-colors hover:bg-tint"
           >
             <Bookmark
-              className={`h-5 w-5 ${favorited ? 'fill-forest text-forest' : ''}`}
+              className={`h-5 w-5 ${favorited ? 'fill-forest-deep text-forest-deep' : ''}`}
               aria-hidden
             />
           </button>
@@ -206,10 +211,10 @@ export function RecipeDetailPage() {
             type="button"
             aria-label="Share recipe"
             onClick={() => void onShare()}
-            className="cursor-pointer rounded-full bg-card p-2.5 text-ink shadow-soft transition-colors hover:bg-sage"
+            className="cursor-pointer rounded-full bg-card p-2.5 text-ink-deep shadow-soft transition-colors hover:bg-tint"
           >
             {copied ? (
-              <Check className="h-5 w-5 text-forest" aria-hidden />
+              <Check className="h-5 w-5 text-forest-deep" aria-hidden />
             ) : (
               <Share2 className="h-5 w-5" aria-hidden />
             )}
@@ -227,10 +232,10 @@ export function RecipeDetailPage() {
             </span>
           )}
         </p>
-        <h1 className="mt-3 font-heading text-4xl font-semibold leading-tight text-ink lg:text-5xl">
+        <h1 className="mt-3 font-heading text-4xl font-semibold leading-tight text-ink-deep lg:text-5xl">
           {recipe.title}
         </h1>
-        <p className="mt-4 text-base leading-relaxed text-muted">{recipe.description}</p>
+        <p className="mt-4 text-base leading-relaxed text-muted-grey">{recipe.description}</p>
 
         <div className="mt-6 flex flex-wrap items-center gap-4">
           {/* Creator */}
@@ -244,14 +249,14 @@ export function RecipeDetailPage() {
                 <img
                   src={recipe.author.avatarUrl}
                   alt=""
-                  className="h-11 w-11 rounded-full object-cover ring-2 ring-sage"
+                  className="h-11 w-11 rounded-full object-cover ring-2 ring-forest/10"
                 />
               ) : (
-                <span className="flex h-11 w-11 items-center justify-center rounded-full bg-forest font-semibold text-cream ring-2 ring-sage">
+                <span className="flex h-11 w-11 items-center justify-center rounded-full bg-forest-deep font-semibold text-cream ring-2 ring-forest/10">
                   {initials(recipe.author.name)}
                 </span>
               )}
-              <span className="font-semibold text-ink">{recipe.author.name}</span>
+              <span className="font-semibold text-ink-deep">{recipe.author.name}</span>
             </Link>
             <FollowButton
               userId={recipe.author.id}
@@ -260,16 +265,16 @@ export function RecipeDetailPage() {
             />
           </div>
 
-          <span className="hidden h-6 w-px bg-line sm:block" aria-hidden />
+          <span className="hidden h-6 w-px bg-forest/10 sm:block" aria-hidden />
 
           <div className="flex items-center gap-2">
             <RatingStars value={recipe.ratingAvg} size="sm" />
-            <span className="text-sm text-muted">({recipe.ratingCount})</span>
+            <span className="text-sm text-muted-grey">({recipe.ratingCount})</span>
           </div>
 
-          <span className="hidden h-6 w-px bg-line sm:block" aria-hidden />
+          <span className="hidden h-6 w-px bg-forest/10 sm:block" aria-hidden />
 
-          <span className="flex items-center gap-1.5 text-sm text-muted">
+          <span className="flex items-center gap-1.5 text-sm text-muted-grey">
             <Heart
               className={`h-4 w-4 ${liked ? 'fill-terracotta text-terracotta' : ''}`}
               aria-hidden
@@ -277,31 +282,31 @@ export function RecipeDetailPage() {
             {recipe.likeCount}
           </span>
           {recipe.viewerRating ? (
-            <span className="text-sm text-muted">You rated {recipe.viewerRating}★</span>
+            <span className="text-sm text-muted-grey">You rated {recipe.viewerRating}★</span>
           ) : null}
         </div>
 
         {/* Meta row + serving adjuster */}
-        <div className="mt-6 flex flex-wrap items-center gap-x-6 gap-y-3 border-y border-line py-4 text-sm text-ink">
+        <div className="mt-6 flex flex-wrap items-center gap-x-6 gap-y-3 border-y border-forest/10 py-4 text-sm text-ink-deep">
           <span className="flex items-center gap-2">
-            <Timer className="h-4 w-4 text-terracotta" aria-hidden />
+            <Timer className="h-4 w-4 text-accent-green" aria-hidden />
             <strong>{recipe.prepTimeMin}</strong> min prep
           </span>
           <span className="flex items-center gap-2">
-            <Clock className="h-4 w-4 text-terracotta" aria-hidden />
+            <Clock className="h-4 w-4 text-accent-green" aria-hidden />
             <strong>{recipe.cookTimeMin}</strong> min cook
           </span>
           <span className="flex items-center gap-2">
-            <Utensils className="h-4 w-4 text-terracotta" aria-hidden />
+            <Utensils className="h-4 w-4 text-accent-green" aria-hidden />
             Servings
           </span>
-          <span className="flex items-center gap-1 rounded-full border border-line bg-card px-1 py-0.5">
+          <span className="flex items-center gap-1 rounded-full border border-forest/10 bg-card px-1 py-0.5">
             <button
               type="button"
               aria-label="Fewer servings"
               disabled={currentServings <= 1}
               onClick={() => setServings(Math.max(1, currentServings - 1))}
-              className="cursor-pointer rounded-full p-1 text-ink hover:bg-sage disabled:cursor-not-allowed disabled:opacity-40"
+              className="cursor-pointer rounded-full p-1 text-ink-deep hover:bg-tint disabled:cursor-not-allowed disabled:opacity-40"
             >
               <ChevronLeft className="h-4 w-4" aria-hidden />
             </button>
@@ -311,7 +316,7 @@ export function RecipeDetailPage() {
               aria-label="More servings"
               disabled={currentServings >= 50}
               onClick={() => setServings(Math.min(50, currentServings + 1))}
-              className="cursor-pointer rounded-full p-1 text-ink hover:bg-sage disabled:cursor-not-allowed disabled:opacity-40"
+              className="cursor-pointer rounded-full p-1 text-ink-deep hover:bg-tint disabled:cursor-not-allowed disabled:opacity-40"
             >
               <ChevronRight className="h-4 w-4" aria-hidden />
             </button>
@@ -320,7 +325,7 @@ export function RecipeDetailPage() {
             <button
               type="button"
               onClick={() => setServings(null)}
-              className="cursor-pointer text-xs font-semibold text-terracotta hover:underline"
+              className="cursor-pointer text-xs font-semibold text-accent-green hover:underline"
             >
               Reset to {baseServings}
             </button>
@@ -332,12 +337,12 @@ export function RecipeDetailPage() {
       <div className="mt-10 grid gap-8 lg:grid-cols-3">
         <div className="space-y-8 lg:col-span-2">
           {/* Ingredients checklist */}
-          <section className="rounded-panel border border-line bg-card p-6">
+          <section className="rounded-panel border border-forest/10 bg-card p-6">
             <div className="flex items-baseline justify-between gap-4">
-              <h2 className="font-heading text-2xl font-semibold text-ink">Ingredients</h2>
-              <span className="text-sm text-muted">for {currentServings} serving{currentServings === 1 ? '' : 's'}</span>
+              <h2 className="font-heading text-2xl font-semibold text-ink-deep">Ingredients</h2>
+              <span className="text-sm text-muted-grey">for {currentServings} serving{currentServings === 1 ? '' : 's'}</span>
             </div>
-            <ul className="mt-5 divide-y divide-line">
+            <ul className="mt-5 divide-y divide-forest/10">
               {recipe.ingredients.map((row, index) => (
                 <li key={row.id}>
                   <label className="flex cursor-pointer items-center gap-3 py-3">
@@ -345,27 +350,27 @@ export function RecipeDetailPage() {
                       type="checkbox"
                       checked={checked.has(index)}
                       onChange={() => toggleChecked(index)}
-                      className="h-4 w-4 shrink-0 cursor-pointer accent-forest"
+                      className="h-4 w-4 shrink-0 cursor-pointer accent-forest-deep"
                     />
                     <span
                       className={`min-w-0 flex-1 text-sm ${
-                        checked.has(index) ? 'text-muted line-through' : 'text-ink'
+                        checked.has(index) ? 'text-muted-grey line-through' : 'text-ink-deep'
                       }`}
                     >
                       <strong className="font-semibold">
                         {scaleQuantity(row.quantity, factor)}
                         {row.unit !== 'to-taste' && (
-                          <span className="font-normal text-muted"> {row.unit}</span>
+                          <span className="font-normal text-muted-grey"> {row.unit}</span>
                         )}
                       </strong>{' '}
                       {row.name}
                       {row.isOptional && (
-                        <span className="ml-1 text-xs text-muted">(optional)</span>
+                        <span className="ml-1 text-xs text-muted-grey">(optional)</span>
                       )}
                     </span>
                     <span
                       className={`h-2.5 w-2.5 shrink-0 rounded-full ${
-                        row.isStaple ? 'bg-sage' : 'bg-veg'
+                        row.isStaple ? 'bg-tint' : 'bg-veg'
                       }`}
                       aria-hidden
                     />
@@ -377,20 +382,20 @@ export function RecipeDetailPage() {
 
           {/* Instructions */}
           <section>
-            <h2 className="font-heading text-2xl font-semibold text-ink">Instructions</h2>
+            <h2 className="font-heading text-2xl font-semibold text-ink-deep">Instructions</h2>
             <ol className="mt-5 space-y-6">
               {recipe.instructions.map((step) => (
                 <li key={step.stepNumber} className="flex gap-4">
-                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-forest font-semibold text-cream">
+                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-forest-deep font-semibold text-cream">
                     {step.stepNumber}
                   </span>
                   <div className="min-w-0 flex-1">
-                    <p className="leading-relaxed text-ink">{step.text}</p>
+                    <p className="leading-relaxed text-ink-deep">{step.text}</p>
                     {step.imageUrl && (
                       <img
                         src={step.imageUrl}
                         alt={`Step ${step.stepNumber}`}
-                        className="mt-3 max-h-72 w-full rounded-xl object-cover"
+                        className="mt-3 max-h-72 w-full rounded-card object-cover"
                       />
                     )}
                   </div>
@@ -402,7 +407,7 @@ export function RecipeDetailPage() {
 
         {/* Right sticky rail */}
         <aside className="lg:sticky lg:top-24 lg:h-fit lg:space-y-4">
-          <div className="rounded-panel border border-line bg-card p-5">
+          <div className="rounded-panel border border-forest/10 bg-card p-5">
             <div className="flex gap-2">
               <Button
                 variant="outline"
@@ -411,30 +416,30 @@ export function RecipeDetailPage() {
                 aria-pressed={favorited}
               >
                 <Bookmark
-                  className={`h-4 w-4 ${favorited ? 'fill-forest text-forest' : ''}`}
+                  className={`h-4 w-4 ${favorited ? 'fill-forest-deep text-forest-deep' : ''}`}
                   aria-hidden
                 />
                 {favorited ? 'Saved' : 'Save'}
               </Button>
               <Button variant="ghost" onClick={() => void onShare()} aria-label="Share recipe">
-                {copied ? <Check className="h-4 w-4 text-forest" aria-hidden /> : <Share2 className="h-4 w-4" aria-hidden />}
+                {copied ? <Check className="h-4 w-4 text-forest-deep" aria-hidden /> : <Share2 className="h-4 w-4" aria-hidden />}
                 {copied ? 'Copied' : 'Share'}
               </Button>
             </div>
           </div>
 
-          <div className="rounded-panel bg-sage p-5">
-            <p className="text-xs font-semibold uppercase tracking-[0.08em] text-forest">
+          <div className="rounded-panel bg-tint p-5">
+            <p className="text-xs font-semibold uppercase tracking-[0.08em] text-forest-deep">
               Nutrition info
             </p>
-            <p className="mt-2 text-sm text-muted">Coming soon — detailed macros land in Phase 8.</p>
+            <p className="mt-2 text-sm text-muted-grey">Coming soon — detailed macros land in Phase 8.</p>
           </div>
 
-          <div className="rounded-panel border-2 border-terracotta/40 p-5 text-center">
-            <p className="font-heading text-lg font-semibold text-ink">I Tried This</p>
-            <p className="mt-1 text-sm text-muted">Share a photo of your attempt.</p>
+          <div className="rounded-panel border-2 border-accent-green/40 p-5 text-center">
+            <p className="font-heading text-lg font-semibold text-ink-deep">I Tried This</p>
+            <p className="mt-1 text-sm text-muted-grey">Share a photo of your attempt.</p>
             <Button
-              variant="accent"
+              variant="primary"
               size="sm"
               className="mt-3"
               onClick={guard(() => setAttemptOpen(true))}
@@ -446,7 +451,7 @@ export function RecipeDetailPage() {
           <Button variant="outline" className="w-full" disabled>
             <ListPlus className="h-4 w-4" aria-hidden /> Add to grocery list
           </Button>
-          <p className="text-center text-xs text-muted">Grocery lists arrive with Meal Planner.</p>
+          <p className="text-center text-xs text-muted-grey">Grocery lists arrive with Meal Planner.</p>
         </aside>
       </div>
 
@@ -463,14 +468,14 @@ export function RecipeDetailPage() {
 
       {/* Owner edit affordance */}
       {recipe.isOwner && (
-        <div className="mt-10 flex justify-end gap-3 border-t border-line pt-6">
+        <div className="mt-10 flex justify-end gap-3 border-t border-forest/10 pt-6">
           <Link to={`/recipes/${recipe.slug}/edit`}>
             <Button variant="outline">Edit recipe</Button>
           </Link>
         </div>
       )}
 
-      <div className="mt-8 flex items-center justify-between gap-2 text-xs text-muted">
+      <div className="mt-8 flex items-center justify-between gap-2 text-xs text-muted-grey">
         <span className="flex items-center gap-2" aria-hidden>
           <Link2 className="h-3.5 w-3.5" />
           <span>/recipes/{recipe.slug}</span>

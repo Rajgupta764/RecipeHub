@@ -38,12 +38,12 @@ export function PillNav({
                     ? `rounded-full px-4 py-1.5 text-sm ${
                         isActive
                           ? 'bg-forest text-cream'
-                          : 'text-ink hover:bg-sage hover:text-forest'
+                          : 'text-ink-deep hover:bg-tint hover:text-forest-deep'
                       }`
                     : `block rounded-xl px-4 py-3 text-sm ${
                         isActive
                           ? 'bg-forest text-cream'
-                          : 'text-ink hover:bg-sage hover:text-forest'
+                          : 'text-ink-deep hover:bg-tint hover:text-forest-deep'
                       }`
                 }`
               }

@@ -87,11 +87,11 @@ export function AttemptsSection({ recipe, uploadOpen, onUploadOpen, onUploadClos
   }
 
   return (
-    <section className="mt-10 rounded-panel border border-line bg-card p-6">
+    <section className="mt-10 rounded-panel border border-forest/10 bg-card p-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h2 className="font-heading text-2xl font-semibold text-ink">Cooked it?</h2>
-          <p className="mt-1 text-sm text-muted">
+          <h2 className="font-heading text-2xl font-semibold text-ink-deep">Cooked it?</h2>
+          <p className="mt-1 text-sm text-muted-grey">
             {attempts.length > 0
               ? `${attempts.length} attempt${attempts.length === 1 ? '' : 's'} shared by the community.`
               : 'Share a photo of your attempt — it lands in this gallery.'}
@@ -99,7 +99,7 @@ export function AttemptsSection({ recipe, uploadOpen, onUploadOpen, onUploadClos
         </div>
         {status === 'authenticated' && (
           <Button
-            variant="accent"
+            variant="primary"
             size="sm"
             onClick={() => {
               setError(null);
@@ -118,7 +118,7 @@ export function AttemptsSection({ recipe, uploadOpen, onUploadOpen, onUploadClos
           ))}
         </div>
       ) : attempts.length === 0 ? (
-        <p className="mt-6 rounded-xl border border-dashed border-line px-4 py-8 text-center text-sm text-muted">
+        <p className="mt-6 rounded-xl border border-dashed border-forest/10 px-4 py-8 text-center text-sm text-muted-grey">
           No attempts yet — be the first to show your cook.
         </p>
       ) : (
@@ -126,8 +126,8 @@ export function AttemptsSection({ recipe, uploadOpen, onUploadOpen, onUploadClos
           {attempts.map((attempt) => {
             const own = authUser?.id === attempt.author.id;
             return (
-              <li key={attempt.id} className="overflow-hidden rounded-xl border border-line bg-card">
-                <div className="aspect-square overflow-hidden bg-sage">
+              <li key={attempt.id} className="overflow-hidden rounded-xl border border-forest/10 bg-card">
+                <div className="aspect-square overflow-hidden bg-tint">
                   <img
                     src={attempt.imageUrl}
                     alt={`Attempt by ${attempt.author.name}`}
@@ -139,14 +139,14 @@ export function AttemptsSection({ recipe, uploadOpen, onUploadOpen, onUploadClos
                   <div className="flex items-center justify-between gap-2">
                     <Link
                       to={`/profile/${attempt.author.username}`}
-                      className="truncate text-sm font-semibold text-ink hover:text-forest"
+                      className="truncate text-sm font-semibold text-ink-deep hover:text-forest-deep"
                     >
                       {attempt.author.name}
                     </Link>
-                    <span className="shrink-0 text-xs text-muted">{formatDate(attempt.createdAt)}</span>
+                    <span className="shrink-0 text-xs text-muted-grey">{formatDate(attempt.createdAt)}</span>
                   </div>
                   {attempt.note && (
-                    <p className="mt-1 line-clamp-2 text-xs leading-relaxed text-muted">{attempt.note}</p>
+                    <p className="mt-1 line-clamp-2 text-xs leading-relaxed text-muted-grey">{attempt.note}</p>
                   )}
                   {own && (
                     <button
@@ -154,7 +154,7 @@ export function AttemptsSection({ recipe, uploadOpen, onUploadOpen, onUploadClos
                       onClick={() => {
                         if (window.confirm('Delete this attempt photo?')) deleteMutation.mutate(attempt.id);
                       }}
-                      className="mt-2 flex cursor-pointer items-center gap-1 text-xs font-semibold text-muted hover:text-terracotta"
+                      className="mt-2 flex cursor-pointer items-center gap-1 text-xs font-semibold text-muted-grey hover:text-terracotta"
                     >
                       <Trash2 className="h-3.5 w-3.5" aria-hidden /> Delete
                     </button>
@@ -183,7 +183,7 @@ export function AttemptsSection({ recipe, uploadOpen, onUploadOpen, onUploadClos
               Cancel
             </Button>
             <Button
-              variant="accent"
+              variant="primary"
               loading={uploadMutation.isPending}
               disabled={!file}
               onClick={() => uploadMutation.mutate()}
@@ -206,13 +206,13 @@ export function AttemptsSection({ recipe, uploadOpen, onUploadOpen, onUploadClos
         <button
           type="button"
           onClick={() => fileInputRef.current?.click()}
-          className="flex w-full cursor-pointer flex-col items-center gap-2 rounded-xl border-2 border-dashed border-line bg-sage/40 px-4 py-8 text-sm font-semibold text-forest transition-colors hover:border-forest"
+          className="flex w-full cursor-pointer flex-col items-center gap-2 rounded-xl border-2 border-dashed border-forest/10 bg-tint/40 px-4 py-8 text-sm font-semibold text-forest-deep transition-colors hover:border-forest-deep"
         >
           <Camera className="h-6 w-6" aria-hidden />
           {file ? file.name : 'Choose a photo (JPEG/PNG/WebP, max 5 MB)'}
         </button>
-        <label htmlFor="attempt-note" className="mt-4 block text-sm font-semibold text-ink">
-          Note <span className="font-normal text-muted">(optional)</span>
+        <label htmlFor="attempt-note" className="mt-4 block text-sm font-semibold text-ink-deep">
+          Note <span className="font-normal text-muted-grey">(optional)</span>
         </label>
         <textarea
           id="attempt-note"
@@ -221,7 +221,7 @@ export function AttemptsSection({ recipe, uploadOpen, onUploadOpen, onUploadClos
           maxLength={500}
           onChange={(event) => setNote(event.target.value)}
           placeholder="How did it turn out?"
-          className="mt-1.5 w-full rounded-xl border border-line bg-card px-4 py-3 text-base text-ink outline-none transition-shadow placeholder:text-muted/70 focus:ring-2 focus:ring-forest"
+          className="mt-1.5 w-full rounded-xl border border-forest/10 bg-card px-4 py-3 text-base text-ink-deep outline-none transition-shadow placeholder:text-muted-grey/70 focus:ring-2 focus:ring-accent-green"
         />
         {error && (
           <p role="alert" className="mt-2 text-sm text-terracotta">

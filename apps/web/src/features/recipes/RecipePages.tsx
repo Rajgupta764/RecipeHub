@@ -1,23 +1,25 @@
 import { useParams, Navigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { EmptyState } from '../../components/ui/EmptyState';
+import { PageHeader } from '../../components/ui/PageHeader';
 import { Skeleton } from '../../components/ui/Skeleton';
 import { fetchRecipe } from '../../lib/recipes';
 import { RecipeForm } from './RecipeForm';
 
 export function CreateRecipePage() {
   return (
-    <div className="container-page section">
-      <p className="eyebrow">— Share with the community</p>
-      <h1 className="mt-2 text-3xl font-semibold lg:text-4xl">New recipe</h1>
-      <p className="mt-3 max-w-xl text-muted">
-        Write it up once — ingredients, steps and a cover photo — and it lands on Discover for
-        everyone (or just for you, if you keep it private).
-      </p>
-      <div className="mt-8 max-w-3xl">
-        <RecipeForm />
+    <>
+      <PageHeader
+        eyebrow="Share with the community"
+        title="New recipe"
+        description="Write it up once — ingredients, steps and a cover photo — and it lands on Discover for everyone (or just for you, if you keep it private)."
+      />
+      <div className="container-page pb-16 pt-10">
+        <div className="max-w-3xl">
+          <RecipeForm />
+        </div>
       </div>
-    </div>
+    </>
   );
 }
 
@@ -57,12 +59,13 @@ export function EditRecipePage() {
   }
 
   return (
-    <div className="container-page section">
-      <p className="eyebrow">— Editing</p>
-      <h1 className="mt-2 text-3xl font-semibold lg:text-4xl">{recipe.title}</h1>
-      <div className="mt-8 max-w-3xl">
-        <RecipeForm key={recipe.id} initial={recipe} />
+    <>
+      <PageHeader eyebrow="Editing" title={recipe.title} />
+      <div className="container-page pb-16 pt-10">
+        <div className="max-w-3xl">
+          <RecipeForm key={recipe.id} initial={recipe} />
+        </div>
       </div>
-    </div>
+    </>
   );
 }

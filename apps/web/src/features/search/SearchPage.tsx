@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { Button } from '../../components/ui/Button';
 import { EmptyState } from '../../components/ui/EmptyState';
+import { PageHeader } from '../../components/ui/PageHeader';
 import { RecipeCard, type RecipeCardData } from '../../components/ui/RecipeCard';
 import { RecipeCardSkeleton } from '../../components/ui/Skeleton';
 import {
@@ -219,24 +220,29 @@ export function SearchPage() {
     maxTime !== null || veg !== null || cuisine !== '' || category !== '';
 
   return (
-    <div className="container-page section">
-      <p className="eyebrow">— What's in my kitchen</p>
-      <h1 className="mt-2 text-3xl font-semibold lg:text-4xl">Cook with what you have</h1>
-      <p className="mt-3 max-w-xl text-muted">
-        Add your available ingredients — we'll rank recipes by match percentage and show exactly
-        what's missing.
-      </p>
+    <>
+      <PageHeader
+        eyebrow="What's in my kitchen"
+        title={
+          <>
+            Cook with what you <span className="italic text-accent-green">have</span>
+          </>
+        }
+        description="Add your available ingredients — we'll rank recipes by match percentage and show exactly what's missing."
+        crumbs={[{ label: 'Kitchen search' }]}
+      />
 
-      {/* Ingredient input panel (DESIGN §5.2) */}
-      <div ref={boxRef} className="mt-8 max-w-3xl rounded-card border border-line bg-card p-6">
-        <label htmlFor="kitchen-input" className="text-xs font-semibold uppercase tracking-[0.08em] text-muted">
-          Your ingredients
-        </label>
+      <div className="container-page section">
+        {/* Ingredient input panel (DESIGN §5.2) */}
+        <div ref={boxRef} className="max-w-3xl rounded-card border border-forest/10 bg-card p-6 shadow-soft">
+          <label htmlFor="kitchen-input" className="text-xs font-semibold uppercase tracking-[0.1em] text-muted-grey">
+            Your ingredients
+          </label>
         <div className="mt-3 flex flex-wrap items-center gap-2">
           {chips.map((chip) => (
             <span
               key={chip.key}
-              className="flex items-center gap-1.5 rounded-full bg-sage px-3 py-1.5 text-sm text-ink"
+              className="flex items-center gap-1.5 rounded-full bg-tint px-3 py-1.5 text-sm text-ink-deep"
             >
               {chip.isVeg !== undefined && (
                 <span
@@ -283,10 +289,10 @@ export function SearchPage() {
               placeholder={chips.length > 0 ? 'Add another…' : 'e.g. potato, onion, tomato, rice…'}
               aria-label="Ingredient"
               autoComplete="off"
-              className="h-10 w-full rounded-full border border-line bg-card px-4 text-sm text-ink outline-none transition-all placeholder:text-muted focus:border-forest focus:ring-2 focus:ring-forest/20"
+              className="h-10 w-full rounded-full border border-forest/10 bg-card px-4 text-sm text-ink-deep outline-none transition-all placeholder:text-muted-grey focus:border-accent-green focus:ring-2 focus:ring-accent-green/20"
             />
             {open && input.trim().length >= 2 && suggestions.length > 0 && (
-              <ul className="absolute left-0 top-12 z-30 max-h-52 w-full overflow-auto rounded-xl border border-line bg-card shadow-soft">
+              <ul className="absolute left-0 top-12 z-30 max-h-52 w-full overflow-auto rounded-xl border border-forest/10 bg-card shadow-soft">
                 {suggestions.map((s, i) => (
                   <li key={s.id}>
                     <button
@@ -299,16 +305,16 @@ export function SearchPage() {
                         setActive(-1);
                       }}
                       className={`flex w-full cursor-pointer items-center gap-2 px-4 py-2.5 text-left text-sm ${
-                        i === active ? 'bg-sage' : 'bg-card'
-                      } hover:bg-sage`}
+                        i === active ? 'bg-tint' : 'bg-card'
+                      } hover:bg-tint`}
                     >
                       <span
                         className={`h-2 w-2 shrink-0 rounded-full ${s.isVeg ? 'bg-veg' : 'bg-terracotta'}`}
                         aria-hidden
                       />
-                      <span className="truncate text-ink">{s.name}</span>
+                      <span className="truncate text-ink-deep">{s.name}</span>
                       {s.isStaple && (
-                        <span className="ml-auto text-[10px] font-semibold uppercase tracking-wide text-muted">
+                        <span className="ml-auto text-[10px] font-semibold uppercase tracking-wide text-muted-grey">
                           staple
                         </span>
                       )}
@@ -319,7 +325,7 @@ export function SearchPage() {
             )}
           </div>
         </div>
-        <p className="mt-3 text-sm text-muted">Add everything you have on hand.</p>
+        <p className="mt-3 text-sm text-muted-grey">Add everything you have on hand.</p>
         <div className="mt-4 flex flex-wrap gap-3">
           <Button onClick={() => setSubmitted(true)} disabled={chips.length === 0}>
             Find recipes
@@ -333,7 +339,7 @@ export function SearchPage() {
       {/* Filter bar (DESIGN §5.2) */}
       <div className="mt-6 flex flex-wrap items-center gap-x-5 gap-y-3">
         <div className="flex items-center gap-1.5">
-          <span className="text-xs font-semibold uppercase tracking-wide text-muted">Max time</span>
+          <span className="text-xs font-semibold uppercase tracking-wide text-muted-grey">Max time</span>
           {MAX_TIMES.map((t) => (
             <button
               key={t}
@@ -341,8 +347,8 @@ export function SearchPage() {
               onClick={() => setMaxTime(maxTime === t ? null : t)}
               className={`cursor-pointer rounded-full border px-3 py-1 text-sm transition-colors ${
                 maxTime === t
-                  ? 'border-forest bg-forest text-cream'
-                  : 'border-line bg-card text-ink hover:border-forest'
+                  ? 'border-forest-deep bg-forest-deep text-white'
+                  : 'border-forest/10 bg-card text-ink-deep hover:border-forest-deep'
               }`}
             >
               ≤ {t}
@@ -351,7 +357,7 @@ export function SearchPage() {
         </div>
 
         <div className="flex items-center gap-1.5">
-          <span className="text-xs font-semibold uppercase tracking-wide text-muted">Diet</span>
+          <span className="text-xs font-semibold uppercase tracking-wide text-muted-grey">Diet</span>
           {(
             [
               { value: null, label: 'All' },
@@ -365,8 +371,8 @@ export function SearchPage() {
               onClick={() => setVeg(veg === opt.value ? null : opt.value)}
               className={`cursor-pointer rounded-full border px-3 py-1 text-sm transition-colors ${
                 veg === opt.value
-                  ? 'border-forest bg-forest text-cream'
-                  : 'border-line bg-card text-ink hover:border-forest'
+                  ? 'border-forest-deep bg-forest-deep text-white'
+                  : 'border-forest/10 bg-card text-ink-deep hover:border-forest-deep'
               }`}
             >
               {opt.label}
@@ -374,12 +380,12 @@ export function SearchPage() {
           ))}
         </div>
 
-        <label className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-muted">
+        <label className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-muted-grey">
           Cuisine
           <select
             value={cuisine}
             onChange={(e) => setCuisine(e.target.value)}
-            className="h-9 cursor-pointer rounded-full border border-line bg-card px-3 text-sm font-normal normal-case text-ink outline-none focus:border-forest"
+            className="h-9 cursor-pointer rounded-full border border-forest/10 bg-card px-3 text-sm font-normal normal-case text-ink-deep outline-none focus:border-accent-green"
           >
             <option value="">Any</option>
             {(catalog.data?.cuisines ?? []).map((c) => (
@@ -390,12 +396,12 @@ export function SearchPage() {
           </select>
         </label>
 
-        <label className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-muted">
+        <label className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-muted-grey">
           Category
           <select
             value={category}
             onChange={(e) => setUserCategory(e.target.value)}
-            className="h-9 cursor-pointer rounded-full border border-line bg-card px-3 text-sm font-normal normal-case text-ink outline-none focus:border-forest"
+            className="h-9 cursor-pointer rounded-full border border-forest/10 bg-card px-3 text-sm font-normal normal-case text-ink-deep outline-none focus:border-accent-green"
           >
             <option value="">Any</option>
             {(catalog.data?.categories ?? []).map((c) => (
@@ -430,16 +436,16 @@ export function SearchPage() {
 
       {/* Results */}
       <div className="mt-8 flex flex-wrap items-center justify-between gap-3">
-        <p className="text-sm text-muted" aria-live="polite">
+        <p className="text-sm text-muted-grey" aria-live="polite">
           {countLabel}
         </p>
         {kitchenActive && (
-          <label className="flex items-center gap-2 text-sm text-muted">
+          <label className="flex items-center gap-2 text-sm text-muted-grey">
             Sort
             <select
               value={sort}
               onChange={(e) => setSort(e.target.value as 'match' | 'time' | 'rating')}
-              className="h-9 cursor-pointer rounded-full border border-line bg-card px-3 text-sm text-ink outline-none focus:border-forest"
+              className="h-9 cursor-pointer rounded-full border border-forest/10 bg-card px-3 text-sm text-ink-deep outline-none focus:border-accent-green"
             >
               <option value="match">Best match</option>
               <option value="time">Time</option>
@@ -482,6 +488,7 @@ export function SearchPage() {
           ))}
         </div>
       )}
-    </div>
+      </div>
+    </>
   );
 }

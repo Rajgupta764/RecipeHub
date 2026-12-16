@@ -1,25 +1,29 @@
+import { ArrowRight } from 'lucide-react';
 import { type ButtonHTMLAttributes, type ReactNode, forwardRef } from 'react';
 
-type Variant = 'primary' | 'accent' | 'outline' | 'ghost' | 'icon';
+type Variant = 'primary' | 'accent' | 'outline' | 'ghost' | 'icon' | 'light';
 type Size = 'sm' | 'md' | 'lg';
 
 export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   variant?: Variant;
   size?: Size;
   loading?: boolean;
+  /** Primary CTA style: appends the hero's circular arrow badge. */
+  withArrow?: boolean;
   children?: ReactNode;
 }
 
 const base =
   'inline-flex items-center justify-center gap-2 font-sans font-semibold transition-all duration-150 ease-out ' +
-  'disabled:pointer-events-none disabled:opacity-50 active:scale-[0.98] cursor-pointer';
+  'hover:-translate-y-0.5 disabled:pointer-events-none disabled:opacity-50 active:scale-[0.98] active:translate-y-0 cursor-pointer';
 
 const variants: Record<Variant, string> = {
-  primary: 'bg-forest text-cream hover:bg-forest-dark',
+  primary: 'bg-forest-deep text-white hover:bg-forest-night',
   accent: 'bg-terracotta text-white hover:bg-terracotta-dark',
-  outline: 'border border-forest text-forest bg-transparent hover:bg-forest hover:text-cream',
-  ghost: 'text-ink hover:bg-sage',
-  icon: 'rounded-full p-2 text-ink hover:bg-sage',
+  outline: 'border border-forest-deep/30 text-forest-deep bg-transparent hover:bg-forest-deep hover:text-white',
+  ghost: 'text-ink hover:bg-tint',
+  icon: 'rounded-full p-2 text-ink hover:bg-tint',
+  light: 'bg-cream text-forest-deep hover:bg-white',
 };
 
 const sizes: Record<Size, string> = {
@@ -29,7 +33,7 @@ const sizes: Record<Size, string> = {
 };
 
 export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button(
-  { variant = 'primary', size = 'md', loading = false, className = '', children, disabled, ...rest },
+  { variant = 'primary', size = 'md', loading = false, withArrow = false, className = '', children, disabled, ...rest },
   ref,
 ) {
   return (
@@ -46,6 +50,14 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
         />
       )}
       {children}
+      {withArrow && !loading && (
+        <span
+          aria-hidden
+          className="ml-1 flex h-7 w-7 items-center justify-center rounded-full bg-cream text-forest-deep transition-transform duration-150 group-hover:translate-x-0.5"
+        >
+          <ArrowRight className="h-3.5 w-3.5" />
+        </span>
+      )}
     </button>
   );
 });

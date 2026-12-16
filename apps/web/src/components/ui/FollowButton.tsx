@@ -1,4 +1,4 @@
-import { useMutation } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { UserCheck, UserPlus } from 'lucide-react';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
@@ -15,7 +15,15 @@ interface FollowButtonProps {
 /** DESIGN §6 #7 follow action — idempotent toggle against /users/:id/follow. */
 export function FollowButton({ userId, initialFollowing = false, isOwner = false }: FollowButtonProps) {
   const status = useAuth((s) => s.status);
+  const queryClient = useQueryClient();
   const [following, setFollowing] = useState(initialFollowing);
+  const [seenInitial, setSeenInitial] = useState(initialFollowing);
+
+  // Adjust local state when the server value changes (refetch, follow elsewhere).
+  if (seenInitial !== initialFollowing) {
+    setSeenInitial(initialFollowing);
+    setFollowing(initialFollowing);
+  }
 
   const mutation = useMutation({
     mutationFn: async (next: boolean) => {
@@ -24,7 +32,11 @@ export function FollowButton({ userId, initialFollowing = false, isOwner = false
         : await api.delete<{ following: boolean }>(`/users/${userId}/follow`);
       return res.data.following;
     },
-    onSuccess: (next) => setFollowing(next),
+    onSuccess: (next) => {
+      setFollowing(next);
+      // refresh follower counts wherever they render (popular cooks, etc.)
+      void queryClient.invalidateQueries({ queryKey: ['popular-cooks'] });
+    },
   });
 
   if (isOwner) return null;

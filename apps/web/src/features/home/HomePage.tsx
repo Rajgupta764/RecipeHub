@@ -1,13 +1,34 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowRight, UserPlus, UserCheck } from 'lucide-react';
-import { useState } from 'react';
+import {
+  ArrowRight,
+  ChefHat,
+  Clock,
+  Flame,
+  Leaf,
+  Play,
+  Search,
+  Sparkles,
+  Star,
+  Timer,
+  Utensils,
+  UserCheck,
+  UserPlus,
+} from 'lucide-react';
+import { useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../auth/authStore';
 import { Button } from '../../components/ui/Button';
+import { CategoryCard } from '../../components/ui/CategoryCard';
 import { CreatorCard } from '../../components/ui/CreatorCard';
 import { RecipeCard } from '../../components/ui/RecipeCard';
-import { SearchBar } from '../../components/ui/SearchBar';
+import { Reveal } from '../../components/ui/Reveal';
+import { SectionHeading, SwooshWord } from '../../components/ui/SectionHeading';
 import { Skeleton } from '../../components/ui/Skeleton';
+import { SmartImage } from '../../components/ui/SmartImage';
+import { StatItem } from '../../components/ui/StatItem';
+import { TestimonialCard } from '../../components/ui/TestimonialCard';
+import { useToast } from '../../components/ui/toastContext';
+import { STATIC_RECIPES } from '../../data/recipes';
 import { api } from '../../lib/api';
 import {
   fetchCatalog,
@@ -15,70 +36,60 @@ import {
   fetchRecipes,
   toCardData,
   type PopularCook,
-  type RecipeSummary,
 } from '../../lib/recipes';
 
-function FeaturedGrid({ recipes }: { recipes: RecipeSummary[] }) {
-  const [lead, ...rest] = recipes;
-  const side = rest.slice(0, 2);
-  if (!lead) return null;
+const TESTIMONIALS = [
+  {
+    quote:
+      'I typed in paneer, onions and half a bunch of coriander — dinner was decided in ten minutes. This is how recipe sites should work.',
+    name: 'Ananya Rao',
+    role: 'Home cook · Bengaluru',
+  },
+  {
+    quote:
+      'The planner finally ended the “what are we eating this week” argument in our house. Sunday prep takes twenty minutes now.',
+    name: 'Marcus D’Souza',
+    role: 'Meal prepper · Mumbai',
+  },
+  {
+    quote:
+      'I shared my grandmother’s rajma recipe and it became one of the most cooked dishes on the site. Pure joy.',
+    name: 'Priya Sharma',
+    role: 'Creator · Delhi',
+  },
+];
 
-  return (
-    <div className="mt-8 grid gap-6 lg:grid-cols-3">
-      <Link
-        to={`/recipes/${lead.slug}`}
-        className="group relative col-span-1 flex min-h-[360px] flex-col justify-end overflow-hidden rounded-card border border-line bg-sage p-6 lg:col-span-2 lg:min-h-[440px]"
-      >
-        {lead.coverImageUrl && (
-          <img
-            src={lead.coverImageUrl}
-            alt=""
-            className="absolute inset-0 h-full w-full object-cover transition-transform duration-200 group-hover:scale-105"
-          />
-        )}
-        <div className="absolute inset-x-0 bottom-0 bg-forest/80 px-6 py-4">
-          <p className="text-xs font-semibold uppercase tracking-[0.08em] text-cream/80">
-            {lead.category.name} · {lead.cuisine.name}
-          </p>
-          <h3 className="mt-1 font-heading text-2xl font-semibold text-cream">{lead.title}</h3>
-          <p className="mt-1 line-clamp-1 text-sm text-cream/80">{lead.description}</p>
-        </div>
-      </Link>
-
-      <div className="grid gap-6">
-        {side.map((recipe) => (
-          <Link
-            key={recipe.id}
-            to={`/recipes/${recipe.slug}`}
-            className="group relative flex min-h-[168px] flex-col justify-end overflow-hidden rounded-card border border-line bg-sage p-5"
-          >
-            {recipe.coverImageUrl && (
-              <img
-                src={recipe.coverImageUrl}
-                alt=""
-                className="absolute inset-0 h-full w-full object-cover transition-transform duration-200 group-hover:scale-105"
-              />
-            )}
-            <div className="absolute inset-x-0 bottom-0 bg-forest/80 px-5 py-3">
-              <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-cream/80">
-                {recipe.category.name}
-              </p>
-              <h3 className="line-clamp-1 font-heading text-lg font-semibold text-cream">
-                {recipe.title}
-              </h3>
-            </div>
-          </Link>
-        ))}
-      </div>
-    </div>
-  );
-}
+const HOW_IT_WORKS = [
+  {
+    icon: Search,
+    title: 'Tell us your kitchen',
+    description: 'Type the ingredients you already have, pick a meal type, and set your time budget.',
+  },
+  {
+    icon: Sparkles,
+    title: 'Get smart matches',
+    description: 'We rank thousands of community recipes against your pantry in seconds.',
+  },
+  {
+    icon: ChefHat,
+    title: 'Cook, rate & share',
+    description: 'Follow the steps, save it to your planner, then publish your own version.',
+  },
+];
 
 function FollowButton({ cook }: { cook: PopularCook }) {
   const status = useAuth((s) => s.status);
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const [following, setFollowing] = useState(false);
+  const serverFollowing = cook.isFollowing ?? false;
+  const [following, setFollowing] = useState(serverFollowing);
+  const [seenInitial, setSeenInitial] = useState(serverFollowing);
+
+  // Adjust local state when the server value changes (refetch after follow).
+  if (seenInitial !== serverFollowing) {
+    setSeenInitial(serverFollowing);
+    setFollowing(serverFollowing);
+  }
 
   const followMutation = useMutation({
     mutationFn: async (next: boolean) => {
@@ -138,208 +149,382 @@ export function HomePage() {
 
   const catalog = catalogQuery.data;
   const trending = trendingQuery.data?.items ?? [];
-  const featured = trending.slice(0, 3);
   const grid = trending.slice(0, 8);
+  const seasonal = trending[0];
+  const seasonalInfo = seasonal ? STATIC_RECIPES.find((r) => r.slug === seasonal.slug) : undefined;
 
   const stats = [
-    { value: catalog ? catalog.stats.recipeCount.toLocaleString() : '—', label: 'Recipes' },
+    {
+      value: catalog ? `${catalog.stats.recipeCount.toLocaleString()}+` : '—',
+      label: 'Recipes',
+      icon: ChefHat,
+    },
     {
       value: catalog && catalog.stats.avgPrepTimeMin > 0 ? `${catalog.stats.avgPrepTimeMin} min` : '—',
-      label: 'Avg. prep',
+      label: 'Avg. Prep',
+      icon: Clock,
     },
-    { value: catalog ? `${catalog.stats.cuisineCount}+` : '—', label: 'Cuisines' },
+    {
+      value: catalog ? `${catalog.stats.cuisineCount}+` : '—',
+      label: 'Cuisines',
+      icon: Utensils,
+    },
   ];
 
-  const categoryCards = (catalog?.categories ?? []).slice(0, 5);
+  const dbCategories = (catalog?.categories ?? []).slice(0, 4);
+  const categoryCards = [
+    ...dbCategories.map((cat) => ({
+      key: cat.slug,
+      name: cat.name,
+      to: `/recipes?category=${cat.slug}`,
+      imageUrl: cat.imageUrl as string | null,
+      icon: undefined as typeof Leaf | undefined,
+    })),
+    { key: 'vegan', name: 'Vegan', to: '/recipes?veg=1', imageUrl: null, icon: Leaf },
+    { key: 'quick', name: 'Quick meals', to: '/recipes?maxTime=30', imageUrl: null, icon: Timer },
+  ];
+  const categoriesLoading = catalogQuery.isLoading;
+
+  const { toast } = useToast();
+  function handleNewsletter(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form = event.currentTarget;
+    toast('You’re on the list — fresh recipes land in your inbox every Friday.');
+    form.reset();
+  }
+
+  const BOWL_FALLBACK =
+    'https://images.unsplash.com/photo-1512621776951-a57141f2eefd?auto=format&fit=crop&w=1200&q=70';
+  const [bowlSrc, setBowlSrc] = useState('/images/bowl.png');
 
   return (
     <>
-      {/* Editorial hero — DESIGN §5.1 */}
-      <section className="container-page pt-8 lg:pt-12">
-        <div className="grid overflow-hidden rounded-panel border border-line bg-card lg:grid-cols-[1.05fr_1fr]">
-          <div className="flex flex-col justify-center px-8 py-12 lg:px-14 lg:py-16">
-            <p className="eyebrow">— Chef's picks</p>
-            <h1 className="mt-4 text-4xl font-semibold leading-[1.05] tracking-tight text-forest lg:text-6xl">
-              Discover <span className="italic">your next</span> favorite dish
+      {/* Editorial hero — full-bleed with organic forest blob */}
+      <section className="relative isolate -mt-20 overflow-hidden bg-cream-warm lg:min-h-screen">
+        {/* Desktop organic blob — dark forest-green, bleeds off right + bottom */}
+        <svg
+          aria-hidden
+          viewBox="0 0 100 100"
+          preserveAspectRatio="none"
+          className="absolute inset-y-0 right-0 z-0 hidden h-full w-[52%] lg:block xl:w-[54%]"
+        >
+          <defs>
+            <radialGradient id="blobDepth" cx="55%" cy="38%" r="80%">
+              <stop offset="0%" stopColor="#1E5440" />
+              <stop offset="55%" stopColor="#153D2B" />
+              <stop offset="100%" stopColor="#0E2E20" />
+            </radialGradient>
+          </defs>
+          <path
+            d="M36,0 C31,4 27,7 29,13 C32,22 19,25 18,36 C17,47 34,49 33,59 C32,69 19,73 20,83 C21,92 26,97 28,100 L100,100 L100,0 Z"
+            fill="url(#blobDepth)"
+          />
+        </svg>
+
+        {/* Left — editorial copy */}
+        <div className="relative z-10 px-6 pb-14 pt-[108px] lg:px-14 lg:pb-20 lg:pt-[132px] xl:px-16">
+          <div className="lg:max-w-[520px] xl:max-w-[640px] 2xl:max-w-[720px]">
+            <p className="hero-rise flex items-center gap-3 text-xs font-semibold uppercase tracking-[0.14em] text-accent-green">
+              <span className="h-px w-8 bg-accent-green" aria-hidden />
+              Chef's picks
+            </p>
+
+            <h1
+              className="hero-rise mt-5 font-heading text-[36px] font-semibold leading-[1.05] tracking-tight text-ink-deep sm:text-[48px] lg:text-[54px] xl:text-[64px] 2xl:text-[76px]"
+              style={{ animationDelay: '0.08s' }}
+            >
+              Discover <span className="italic">your</span>
+              <br />
+              <span className="relative inline-block italic text-accent-green">
+                next
+                <svg
+                  className="absolute -bottom-2 left-0 h-3 w-full"
+                  viewBox="0 0 120 12"
+                  fill="none"
+                  preserveAspectRatio="none"
+                  aria-hidden
+                >
+                  <path
+                    d="M3 8.5C28 3.5 88 2.5 117 7"
+                    stroke="currentColor"
+                    strokeWidth="3.5"
+                    strokeLinecap="round"
+                  />
+                </svg>
+              </span>{' '}
+              favorite dish
             </h1>
-            <p className="mt-5 max-w-md text-base leading-relaxed text-muted">
+
+            <p
+              className="hero-rise mt-6 max-w-md text-base leading-relaxed text-muted-grey"
+              style={{ animationDelay: '0.16s' }}
+            >
               Beautifully crafted recipes from home cooks — tell us what's in your kitchen and
               we'll tell you what to cook.
             </p>
 
-            <div className="mt-8 flex flex-wrap items-center gap-5">
+            {/* CTAs */}
+            <div
+              className="hero-rise mt-8 flex flex-wrap items-center gap-5"
+              style={{ animationDelay: '0.24s' }}
+            >
               <Link
                 to="/search"
-                className="group inline-flex items-center gap-3 rounded-full bg-forest py-2 pl-6 pr-2 text-sm font-semibold text-cream transition-colors hover:bg-forest-dark"
+                className="group inline-flex items-center gap-3 rounded-full bg-forest-deep py-2 pl-6 pr-2 text-sm font-semibold text-white transition-colors duration-150 hover:bg-forest-night"
               >
                 Explore recipes
                 <span
                   aria-hidden
-                  className="flex h-9 w-9 items-center justify-center rounded-full bg-cream text-forest transition-transform duration-150 group-hover:translate-x-0.5"
+                  className="flex h-9 w-9 items-center justify-center rounded-full bg-cream text-forest-deep transition-transform duration-150 group-hover:translate-x-0.5"
                 >
                   <ArrowRight className="h-4 w-4" />
                 </span>
               </Link>
-              <Link
-                to="/search"
-                className="text-sm font-semibold text-forest underline-offset-4 hover:underline"
+              <button
+                type="button"
+                className="group flex items-center gap-3 text-sm font-semibold text-ink-deep transition-colors duration-150 hover:text-forest-deep"
               >
-                What can I cook in 12 min?
-              </Link>
+                <span
+                  aria-hidden
+                  className="flex h-11 w-11 items-center justify-center rounded-full border border-ink-deep/10 bg-card text-forest-deep shadow-soft transition-transform duration-150 group-hover:scale-105"
+                >
+                  <Play className="h-4 w-4 fill-current" />
+                </span>
+                Watch the film · 2 min
+              </button>
             </div>
 
-            <div className="mt-10 grid grid-cols-3 gap-6 border-t border-line pt-8">
+            {/* Statistics — vertical dividers only */}
+            <div
+              className="hero-rise mt-10 grid grid-cols-3 divide-x divide-ink-deep/10"
+              style={{ animationDelay: '0.32s' }}
+            >
               {stats.map((s) => (
-                <div key={s.label}>
-                  <p className="font-heading text-2xl font-semibold text-forest lg:text-3xl">
+                <div key={s.label} className="px-4 first:pl-0 last:pr-0">
+                  <s.icon className="h-5 w-5 text-accent-green" aria-hidden />
+                  <p className="mt-2 font-sans text-[26px] font-bold leading-none tracking-tight text-ink-deep lg:text-[28px]">
                     {s.value}
                   </p>
-                  <p className="mt-1 text-[11px] font-medium uppercase tracking-[0.08em] text-muted">
-                    {s.label}
-                  </p>
+                  <p className="mt-1.5 text-sm font-normal text-muted-grey">{s.label}</p>
                 </div>
               ))}
             </div>
 
-            <p className="eyebrow mt-8 flex items-center gap-2">
-              <span className="inline-block h-1.5 w-1.5 rounded-full bg-terracotta" aria-hidden />
-              Now in season · Winter 26
-            </p>
-          </div>
-
-          <div className="relative min-h-[320px] overflow-hidden bg-forest lg:min-h-[560px]">
-            <div
-              aria-hidden
-              className="absolute inset-0 bg-[radial-gradient(circle_at_70%_40%,rgba(217,119,69,0.25),transparent_55%)]"
-            />
-            {/* Organic curve dividing the light panel from the dark panel — DESIGN §5.1 */}
-            <svg
-              aria-hidden
-              viewBox="0 0 100 600"
-              preserveAspectRatio="none"
-              className="absolute inset-y-0 left-0 hidden h-full w-14 fill-card lg:block"
+            {/* Seasonal indicator */}
+            <p
+              className="hero-rise mt-8 flex items-center gap-3 text-xs font-semibold uppercase tracking-[0.12em] text-ink-deep"
+              style={{ animationDelay: '0.4s' }}
             >
-              <path d="M0,0 H45 C62,80 18,165 42,255 C66,345 22,430 46,515 C56,555 26,582 0,600 Z" />
-            </svg>
-
-            <div className="relative flex h-full items-center justify-center p-10 lg:pl-20">
-              <img
-                src="https://images.unsplash.com/photo-1512621776951-a57141f2eefd?auto=format&fit=crop&w=1200&q=70"
-                alt="Top-down bowl of grains, avocado, chickpeas and fresh greens"
-                fetchPriority="high"
-                className="h-44 w-44 rounded-full object-cover shadow-soft lg:h-80 lg:w-80 xl:h-96 xl:w-96"
-              />
-
-              {/* Scattered ingredient cutouts — decorative */}
-              <img
-                src="/ingredients/tomato.png"
-                alt=""
-                aria-hidden
-                className="animate-float absolute left-6 top-36 hidden w-16 lg:block"
-              />
-              <img
-                src="/ingredients/leaf.png"
-                alt=""
-                aria-hidden
-                className="animate-float-slow absolute right-8 top-8 hidden w-24 lg:block"
-              />
-              <img
-                src="/ingredients/blueberry.png"
-                alt=""
-                aria-hidden
-                className="animate-float-slow absolute bottom-12 left-14 hidden w-14 lg:block"
-              />
-              <img
-                src="/ingredients/almond.png"
-                alt=""
-                aria-hidden
-                className="animate-float absolute bottom-32 right-20 hidden w-12 lg:block"
-              />
-
-              <span className="absolute left-8 top-10 rounded-full bg-card px-4 py-2 text-xs font-semibold text-ink shadow-soft">
-                Spring greens · 12 min
-              </span>
-              <span className="absolute bottom-12 right-8 rounded-full bg-forest px-4 py-2 text-xs font-semibold text-cream ring-1 ring-cream/20">
-                110 kcal · 15g protein
-              </span>
-            </div>
+              <Leaf className="h-4 w-4 shrink-0 text-accent-green" aria-hidden />
+              Now in season · Winter special
+              <span className="h-px max-w-[220px] flex-1 bg-ink-deep/15" aria-hidden />
+            </p>
           </div>
         </div>
 
-        {/* Search bar */}
-        <div className="mx-auto mt-10 max-w-2xl">
-          <form action="/search">
-            <SearchBar
-              name="q"
-              placeholder="What would you like to cook today?"
-              aria-label="Search recipes"
+        {/* Right — bowl composition on the green blob */}
+        <div className="relative z-10 mt-2 min-h-[460px] overflow-hidden bg-forest-deep lg:absolute lg:inset-y-0 lg:right-0 lg:mt-0 lg:min-h-0 lg:w-[42%] lg:overflow-visible lg:bg-transparent xl:w-[44%]">
+          {/* Mobile depth gradient (desktop uses the SVG blob's radialGradient) */}
+          <div
+            aria-hidden
+            className="absolute inset-0 lg:hidden"
+            style={{
+              background:
+                'radial-gradient(circle at 50% 35%, #1E5440 0%, #153D2B 55%, #0E2E20 100%)',
+            }}
+          />
+          {/* Mobile — cream wave along the top edge */}
+          <svg
+            aria-hidden
+            viewBox="0 0 600 60"
+            preserveAspectRatio="none"
+            className="absolute inset-x-0 top-0 z-10 h-12 w-full fill-cream-warm lg:hidden"
+          >
+            <path d="M0,0 H600 V18 C500,50 420,6 330,26 C240,46 120,8 0,32 Z" />
+          </svg>
+
+          <div className="absolute inset-0 flex items-center justify-center p-8 pt-16 lg:p-6 lg:pt-14">
+            <img
+              src={bowlSrc}
+              onError={() => setBowlSrc(BOWL_FALLBACK)}
+              alt="Overhead view of a fresh salad bowl with avocado, chickpeas and greens"
+              fetchPriority="high"
+              className="hero-reveal h-56 w-56 rounded-full object-cover drop-shadow-[0_28px_45px_rgba(0,0,0,0.35)] lg:h-72 lg:w-72 xl:h-[360px] xl:w-[360px] 2xl:h-[400px] 2xl:w-[400px]"
             />
+          </div>
+
+          {/* Scattered ingredient cutouts — decorative, desktop */}
+          <img
+            src="/ingredients/tomato.png"
+            alt=""
+            aria-hidden
+            className="animate-float absolute left-3 top-24 hidden w-14 drop-shadow-[0_14px_18px_rgba(0,0,0,0.3)] lg:block lg:left-[8%] lg:top-24 lg:w-16"
+          />
+          <span className="absolute bottom-12 left-4 hidden lg:block">
+            <img
+              src="/ingredients/leaf.png"
+              alt=""
+              aria-hidden
+              className="animate-float-slow w-20 drop-shadow-[0_14px_18px_rgba(0,0,0,0.3)] lg:w-24"
+            />
+          </span>
+          <img
+            src="/ingredients/blueberry.png"
+            alt=""
+            aria-hidden
+            className="animate-float-slow absolute bottom-10 left-[38%] hidden w-12 drop-shadow-[0_12px_16px_rgba(0,0,0,0.3)] lg:block lg:w-14"
+          />
+          <img
+            src="/ingredients/almond.png"
+            alt=""
+            aria-hidden
+            className="animate-float absolute right-5 top-1/3 hidden w-10 drop-shadow-[0_12px_16px_rgba(0,0,0,0.3)] lg:block lg:w-12"
+          />
+          <span className="absolute bottom-20 right-10 hidden rotate-12 lg:block">
+            <img
+              src="/ingredients/almond.png"
+              alt=""
+              aria-hidden
+              className="animate-float w-9 drop-shadow-[0_12px_16px_rgba(0,0,0,0.3)] lg:w-10"
+            />
+          </span>
+
+          {/* Large blurred basil leaves — depth of field */}
+          <span className="absolute left-[28%] top-14 hidden rotate-12 lg:block">
+            <img
+              src="/ingredients/leaf.png"
+              alt=""
+              aria-hidden
+              className="animate-float-slow w-28 opacity-85 blur-[3px] drop-shadow-[0_16px_22px_rgba(0,0,0,0.25)] lg:w-36"
+            />
+          </span>
+          <span className="absolute -bottom-4 -left-4 hidden -rotate-12 lg:block">
+            <img
+              src="/ingredients/leaf.png"
+              alt=""
+              aria-hidden
+              className="animate-float w-36 opacity-70 blur-[4px] drop-shadow-[0_18px_26px_rgba(0,0,0,0.3)] lg:w-44"
+            />
+          </span>
+          <span className="absolute -bottom-6 -right-4 hidden rotate-6 lg:block">
+            <img
+              src="/ingredients/leaf.png"
+              alt=""
+              aria-hidden
+              className="animate-float-slow w-32 opacity-70 blur-[4px] drop-shadow-[0_18px_26px_rgba(0,0,0,0.3)] lg:w-40"
+            />
+          </span>
+
+          {/* Tiny scattered seeds / grains */}
+          {[
+            { pos: 'left-[24%] top-40', size: 'h-1.5 w-1.5', color: 'bg-sand', delay: '0s' },
+            { pos: 'left-[46%] top-32', size: 'h-1 w-1', color: 'bg-cream/70', delay: '1.2s' },
+            { pos: 'right-[28%] top-44', size: 'h-1.5 w-1', color: 'bg-sand/90', delay: '2.1s' },
+            { pos: 'left-[18%] bottom-36', size: 'h-1 w-1', color: 'bg-cream/60', delay: '0.6s' },
+            { pos: 'right-[34%] bottom-40', size: 'h-2 w-1.5', color: 'bg-sand', delay: '1.7s' },
+            { pos: 'left-[52%] bottom-28', size: 'h-1 w-1', color: 'bg-cream/70', delay: '2.6s' },
+          ].map((seed) => (
+            <span
+              key={`${seed.pos}-${seed.delay}`}
+              aria-hidden
+              className={`absolute hidden rounded-full ${seed.pos} ${seed.size} ${seed.color} animate-float lg:block`}
+              style={{ animationDelay: seed.delay }}
+            />
+          ))}
+
+          {/* Floating chips */}
+          <span className="absolute right-4 top-24 z-10 flex items-center gap-2 rounded-full bg-card px-4 py-2 text-xs font-semibold text-ink-deep shadow-chip lg:right-6 lg:top-24">
+            <Leaf className="h-3.5 w-3.5 text-accent-green" aria-hidden />
+            Spring greens · 12 min
+          </span>
+          <span className="absolute bottom-10 right-4 z-10 flex items-center gap-2 rounded-full border border-white/25 bg-white/10 px-4 py-2 text-xs font-semibold text-white shadow-chip backdrop-blur-md lg:right-6">
+            <Flame className="h-3.5 w-3.5 text-[#F59E42]" aria-hidden />
+            110 kcal · 15g protein
+          </span>
+        </div>
+      </section>
+
+      {/* Search bar */}
+      <div className="container-page pt-10 lg:pt-12">
+        <div className="mx-auto max-w-2xl">
+          <form action="/search">
+            <div className="flex h-14 items-center gap-3 rounded-full border border-forest/10 bg-card px-5 shadow-soft transition-all focus-within:border-forest-deep focus-within:ring-2 focus-within:ring-forest-deep/15">
+              <Search className="h-5 w-5 shrink-0 text-forest-deep" aria-hidden />
+              <input
+                name="q"
+                placeholder="What would you like to cook today?"
+                aria-label="Search recipes"
+                className="h-full w-full min-w-0 bg-transparent text-base text-ink-deep placeholder:text-muted-grey focus:outline-none"
+              />
+              <button
+                type="submit"
+                aria-label="Search"
+                className="flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-full bg-forest-deep text-cream transition-colors duration-150 hover:bg-forest-night"
+              >
+                <ArrowRight className="h-4 w-4" aria-hidden />
+              </button>
+            </div>
           </form>
-          <p className="mt-3 text-center text-sm text-muted">
+          <p className="mt-3 text-center text-sm text-muted-grey">
             Or try{' '}
-            <Link to="/search" className="font-medium text-terracotta underline-offset-4 hover:underline">
+            <Link to="/search" className="font-medium text-accent-green underline-offset-4 hover:underline">
               What's in My Kitchen?
             </Link>{' '}
             — cook with what you already have.
           </p>
         </div>
-      </section>
+      </div>
 
-      {/* Categories */}
+      {/* Browse by category */}
       <section className="container-page section">
-        <p className="eyebrow">— Browse by meal</p>
-        <h2 className="mt-2 text-3xl font-semibold lg:text-4xl">What are we cooking?</h2>
-        <div className="mt-8 grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5">
-          {(catalogQuery.isLoading ? Array.from({ length: 5 }) : categoryCards).map((cat, i) => {
-            const category = cat as
-              | { id?: string; name?: string; slug?: string; imageUrl?: string | null }
-              | undefined;
-            return (
-              <Link
-                key={category?.id ?? i}
-                to={category?.slug ? `/search?category=${category.slug}` : '/search'}
-                className="group relative h-36 overflow-hidden rounded-card border border-line bg-sage transition-transform duration-150 hover:-translate-y-0.5"
-              >
-                {category?.imageUrl ? (
-                  <img
-                    src={category.imageUrl}
-                    alt=""
-                    loading="lazy"
-                    className="absolute inset-0 h-full w-full object-cover transition-transform duration-200 group-hover:scale-105"
-                  />
-                ) : null}
-                <span className="absolute inset-x-0 bottom-0 bg-forest/80 px-4 py-2.5 text-center font-heading text-lg font-semibold text-cream">
-                  {category?.name ?? ' '}
-                </span>
-                <span className="absolute right-3 top-3 rounded-full bg-card/90 p-1.5 opacity-0 transition-opacity duration-150 group-hover:opacity-100">
-                  <ArrowRight className="h-4 w-4 text-forest" aria-hidden />
-                </span>
-              </Link>
-            );
-          })}
+        <Reveal>
+          <SectionHeading
+            eyebrow="Browse by category"
+            description="Jump straight to the meal you're planning — every tile opens a filtered recipe list."
+          >
+            What are we <SwooshWord>cooking?</SwooshWord>
+          </SectionHeading>
+        </Reveal>
+        <div className="mt-10 grid grid-cols-3 gap-6 lg:grid-cols-6">
+          {categoriesLoading
+            ? Array.from({ length: 6 }, (_, i) => (
+                <div key={i} className="flex flex-col items-center gap-3">
+                  <Skeleton className="h-28 w-28 rounded-full lg:h-36 lg:w-36" />
+                  <Skeleton className="h-4 w-20" />
+                </div>
+              ))
+            : categoryCards.map((cat) => (
+                <CategoryCard
+                  key={cat.key}
+                  name={cat.name}
+                  to={cat.to}
+                  imageUrl={cat.imageUrl}
+                  icon={cat.icon}
+                />
+              ))}
         </div>
       </section>
 
-      {/* Trending recipes */}
-      <section className="bg-sage/60">
+      {/* Chef's picks */}
+      <section className="bg-card">
         <div className="container-page section">
-          <div className="flex items-end justify-between gap-4">
-            <div>
-              <p className="eyebrow">— Trending now</p>
-              <h2 className="mt-2 text-3xl font-semibold lg:text-4xl">Popular this week</h2>
-            </div>
+          <Reveal className="flex flex-wrap items-end justify-between gap-4">
+            <SectionHeading eyebrow="Chef's picks" description="The dishes our community is cooking on repeat this week.">
+              Popular this <SwooshWord>week</SwooshWord>
+            </SectionHeading>
             <Link
-              to="/search"
-              className="text-sm font-semibold text-forest underline-offset-4 hover:underline"
+              to="/recipes"
+              className="group inline-flex items-center gap-2 text-sm font-semibold text-forest-deep transition-colors hover:text-accent-green"
             >
-              View all →
+              View all recipes
+              <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" aria-hidden />
             </Link>
-          </div>
+          </Reveal>
 
           {trendingQuery.isLoading ? (
             <div className="mt-8 grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
               {Array.from({ length: 4 }).map((_, i) => (
-                <div key={i} className="overflow-hidden rounded-card border border-line bg-card">
+                <div key={i} className="overflow-hidden rounded-card border border-forest/10 bg-card">
                   <Skeleton className="h-48 w-full rounded-none" />
                   <div className="space-y-3 p-4">
                     <Skeleton className="h-4 w-24" />
@@ -350,11 +535,13 @@ export function HomePage() {
               ))}
             </div>
           ) : grid.length === 0 ? (
-            <p className="mt-8 text-muted">No recipes yet — be the first to share one.</p>
+            <p className="mt-8 text-muted-grey">No recipes yet — be the first to share one.</p>
           ) : (
             <div className="mt-8 grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
-              {grid.map((recipe) => (
-                <RecipeCard key={recipe.id} recipe={toCardData(recipe)} />
+              {grid.map((recipe, i) => (
+                <Reveal key={recipe.id} delay={(i % 4) * 0.06}>
+                  <RecipeCard recipe={toCardData(recipe)} />
+                </Reveal>
               ))}
             </div>
           )}
@@ -363,12 +550,11 @@ export function HomePage() {
 
       {/* Popular home cooks */}
       <section className="container-page section">
-        <div className="flex items-end justify-between gap-4">
-          <div>
-            <p className="eyebrow">— Community</p>
-            <h2 className="mt-2 text-3xl font-semibold lg:text-4xl">Popular home cooks</h2>
-          </div>
-        </div>
+        <Reveal>
+          <SectionHeading eyebrow="Community" description="Follow the cooks behind your favorite dishes.">
+            Popular home <SwooshWord>cooks</SwooshWord>
+          </SectionHeading>
+        </Reveal>
         {cooksQuery.isLoading ? (
           <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {Array.from({ length: 3 }).map((_, i) => (
@@ -376,37 +562,282 @@ export function HomePage() {
             ))}
           </div>
         ) : (cooksQuery.data ?? []).length === 0 ? (
-          <p className="mt-8 text-muted">Follow cooks to see them here.</p>
+          <p className="mt-8 text-muted-grey">Follow cooks to see them here.</p>
         ) : (
           <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {(cooksQuery.data ?? []).map((cook) => (
-              <CreatorCard
-                key={cook.id}
-                name={cook.name}
-                username={cook.username}
-                avatarUrl={cook.avatarUrl}
-                meta={`${cook.recipesCount} recipe${cook.recipesCount === 1 ? '' : 's'}`}
-                action={<FollowButton cook={cook} />}
-              />
+            {(cooksQuery.data ?? []).map((cook, i) => (
+              <Reveal key={cook.id} delay={(i % 3) * 0.06}>
+                <CreatorCard
+                  name={cook.name}
+                  username={cook.username}
+                  avatarUrl={cook.avatarUrl}
+                  meta={`${cook.recipesCount} recipe${cook.recipesCount === 1 ? '' : 's'}`}
+                  action={<FollowButton cook={cook} />}
+                />
+              </Reveal>
             ))}
           </div>
         )}
       </section>
 
-      {/* Featured recipes */}
-      {featured.length > 0 && (
-        <section className="bg-sage/60">
-          <div className="container-page section">
-            <div className="flex items-end justify-between gap-4">
-              <div>
-                <p className="eyebrow">— Editor's table</p>
-                <h2 className="mt-2 text-3xl font-semibold lg:text-4xl">Featured recipes</h2>
-              </div>
-            </div>
-            <FeaturedGrid recipes={featured} />
+      {/* How it works */}
+      <section className="bg-tint">
+        <div className="container-page section">
+          <Reveal>
+            <SectionHeading
+              align="center"
+              eyebrow="How it works"
+              description="Three steps between an empty fridge and a plate you're proud of."
+            >
+              From pantry to plate in <SwooshWord>minutes</SwooshWord>
+            </SectionHeading>
+          </Reveal>
+          <div className="relative mt-12">
+            <span
+              aria-hidden
+              className="absolute left-[16%] right-[16%] top-9 hidden border-t border-dashed border-forest/25 lg:block"
+            />
+            <ol className="relative grid gap-10 lg:grid-cols-3">
+              {HOW_IT_WORKS.map((step, i) => (
+                <Reveal
+                  as="li"
+                  key={step.title}
+                  delay={i * 0.1}
+                  className="flex flex-col items-center px-4 text-center"
+                >
+                  <span className="flex h-[72px] w-[72px] items-center justify-center rounded-full border border-forest/10 bg-card text-accent-green shadow-soft">
+                    <step.icon className="h-7 w-7" aria-hidden />
+                  </span>
+                  <span className="mt-5 font-sans text-xs font-bold tracking-[0.16em] text-accent-green">
+                    0{i + 1}
+                  </span>
+                  <h3 className="mt-1 font-heading text-xl font-semibold text-ink-deep">
+                    {step.title}
+                  </h3>
+                  <p className="mt-2 max-w-xs text-sm leading-relaxed text-muted-grey">
+                    {step.description}
+                  </p>
+                </Reveal>
+              ))}
+            </ol>
+          </div>
+        </div>
+      </section>
+
+      {/* Now in season */}
+      {seasonal && (
+        <section className="relative isolate overflow-hidden bg-forest-deep">
+          <svg
+            aria-hidden
+            viewBox="0 0 100 100"
+            preserveAspectRatio="none"
+            className="absolute inset-y-0 left-0 z-0 hidden h-full w-[42%] lg:block"
+          >
+            <path
+              d="M66,0 C71,5 75,8 73,14 C70,23 88,27 89,39 C90,51 73,53 75,63 C77,73 89,77 88,87 C87,94 83,98 81,100 L0,100 L0,0 Z"
+              className="fill-accent-green/15"
+            />
+          </svg>
+          <img
+            src="/ingredients/leaf.png"
+            alt=""
+            aria-hidden
+            className="animate-float-slow absolute -left-6 bottom-10 z-0 hidden w-32 opacity-60 blur-[2px] lg:block"
+          />
+
+          <div className="container-page relative z-10 section grid items-center gap-12 lg:grid-cols-2">
+            <Reveal>
+              <SectionHeading
+                tone="dark"
+                eyebrow="Now in season"
+                description="Peak produce, cozy spices — the dish we're bookmarking this week."
+              >
+                Fresh from the <SwooshWord>winter</SwooshWord> garden
+              </SectionHeading>
+              <Link
+                to="/recipes"
+                className="group mt-8 inline-flex items-center gap-3 rounded-full bg-cream py-2 pl-6 pr-2 text-sm font-semibold text-forest-deep transition-colors duration-150 hover:bg-white"
+              >
+                Browse seasonal recipes
+                <span
+                  aria-hidden
+                  className="flex h-9 w-9 items-center justify-center rounded-full bg-forest-deep text-cream transition-transform duration-150 group-hover:translate-x-0.5"
+                >
+                  <ArrowRight className="h-4 w-4" />
+                </span>
+              </Link>
+            </Reveal>
+
+            <Reveal delay={0.1}>
+              <Link
+                to={`/recipes/${seasonal.slug}`}
+                className="group block rounded-panel bg-card p-4 shadow-chip transition-transform duration-200 hover:-translate-y-1"
+              >
+                <div className="relative overflow-hidden rounded-[20px]">
+                  {seasonal.coverImageUrl ? (
+                    <SmartImage
+                      src={seasonal.coverImageUrl}
+                      alt={seasonal.title}
+                      className="aspect-[4/3] w-full object-cover transition-transform duration-300 group-hover:scale-105"
+                    />
+                  ) : (
+                    <span className="flex aspect-[4/3] w-full items-center justify-center bg-gradient-to-br from-tint to-forest/10 text-forest/40">
+                      <ChefHat className="h-10 w-10" aria-hidden />
+                    </span>
+                  )}
+                  <span className="absolute left-4 top-4 rounded-full bg-card px-3 py-1.5 text-[11px] font-semibold uppercase tracking-[0.1em] text-forest-deep shadow-soft">
+                    {seasonal.category.name} · {seasonal.cuisine.name}
+                  </span>
+                  {seasonalInfo && (
+                    <span className="absolute bottom-4 right-4 flex items-center gap-1.5 rounded-full border border-white/25 bg-white/10 px-3.5 py-1.5 text-xs font-semibold text-white backdrop-blur-md">
+                      <Flame className="h-3.5 w-3.5 text-[#F59E42]" aria-hidden />
+                      {seasonalInfo.kcal} kcal · {seasonalInfo.protein}g protein
+                    </span>
+                  )}
+                </div>
+                <div className="flex items-start justify-between gap-3 px-2 pb-1 pt-4">
+                  <div>
+                    <h3 className="font-heading text-xl font-semibold text-ink-deep transition-colors group-hover:text-accent-green">
+                      {seasonal.title}
+                    </h3>
+                    <p className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted-grey">
+                      <span className="flex items-center gap-1.5">
+                        <Clock className="h-3.5 w-3.5" aria-hidden />
+                        {seasonal.prepTimeMin + seasonal.cookTimeMin} min
+                      </span>
+                      <span className="flex items-center gap-1.5">
+                        <Star
+                          className="h-3.5 w-3.5 fill-accent-green text-accent-green"
+                          aria-hidden
+                        />
+                        {seasonal.ratingCount > 0 ? seasonal.ratingAvg.toFixed(1) : 'New'}
+                      </span>
+                    </p>
+                  </div>
+                  <span
+                    aria-hidden
+                    className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-forest-deep text-cream transition-transform duration-150 group-hover:translate-x-0.5"
+                  >
+                    <ArrowRight className="h-4 w-4" />
+                  </span>
+                </div>
+              </Link>
+            </Reveal>
           </div>
         </section>
       )}
+
+      {/* Stats + testimonials */}
+      <section className="bg-card">
+        <div className="container-page section">
+          <Reveal>
+            <SectionHeading
+              align="center"
+              eyebrow="Why RecipeHub"
+              description="Real recipes from real kitchens — cooked, rated and shared by people like you."
+            >
+              Loved by home cooks <SwooshWord>everywhere</SwooshWord>
+            </SectionHeading>
+          </Reveal>
+          <div className="mt-10 grid grid-cols-2 divide-x divide-ink-deep/10 gap-y-8 lg:grid-cols-4">
+            {stats.map((s) => (
+              <StatItem
+                key={s.label}
+                icon={s.icon}
+                value={s.value}
+                label={s.label}
+                className="flex flex-col items-center px-6 text-center"
+              />
+            ))}
+            <StatItem
+              icon={UserCheck}
+              value="12k+"
+              label="Home cooks"
+              className="flex flex-col items-center px-6 text-center"
+            />
+          </div>
+
+          <div className="mt-14 grid gap-6 md:grid-cols-3">
+            {TESTIMONIALS.map((t, i) => (
+              <Reveal key={t.name} delay={i * 0.08}>
+                <TestimonialCard {...t} />
+              </Reveal>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* Newsletter */}
+      <section className="relative isolate overflow-hidden bg-forest-deep">
+        <svg
+          aria-hidden
+          viewBox="0 0 100 100"
+          preserveAspectRatio="none"
+          className="absolute inset-y-0 right-0 z-0 hidden h-full w-[40%] lg:block"
+        >
+          <path
+            d="M34,0 C29,5 25,8 27,14 C30,23 12,27 11,39 C10,51 27,53 25,63 C23,73 11,77 12,87 C13,94 17,98 19,100 L100,100 L100,0 Z"
+            className="fill-accent-green/15"
+          />
+        </svg>
+        <img
+          src="/ingredients/blueberry.png"
+          alt=""
+          aria-hidden
+          className="animate-float absolute left-8 top-12 z-0 hidden w-12 opacity-70 lg:block"
+        />
+        <img
+          src="/ingredients/almond.png"
+          alt=""
+          aria-hidden
+          className="animate-float-slow absolute bottom-12 right-16 z-0 hidden w-10 opacity-70 lg:block"
+        />
+
+        <div className="container-page relative z-10 section">
+          <Reveal className="mx-auto max-w-2xl text-center">
+            <p className="flex items-center justify-center gap-3 text-[11px] font-semibold uppercase tracking-[0.14em] text-cream/70">
+              <span className="h-px w-8 bg-accent-green" aria-hidden />
+              Stay in the loop
+              <span className="h-px w-8 bg-accent-green" aria-hidden />
+            </p>
+            <h2 className="mt-3 font-heading text-3xl font-semibold leading-[1.1] text-cream lg:text-4xl">
+              Fresh recipes, <span className="italic text-accent-green">every week</span>
+            </h2>
+            <p className="mt-4 text-base leading-relaxed text-cream/75">
+              One email each Friday: three seasonal recipes, a pantry tip, and what the community
+              is cooking right now. No spam, unsubscribe anytime.
+            </p>
+            <form
+              onSubmit={handleNewsletter}
+              className="mx-auto mt-8 flex max-w-md flex-col gap-3 sm:flex-row"
+            >
+              <label htmlFor="newsletter-email" className="sr-only">
+                Email address
+              </label>
+              <input
+                id="newsletter-email"
+                type="email"
+                required
+                placeholder="you@example.com"
+                className="h-12 min-w-0 flex-1 rounded-full border border-white/25 bg-white/10 px-5 text-sm text-white placeholder:text-cream/50 backdrop-blur-md focus:outline-none focus:ring-2 focus:ring-accent-green"
+              />
+              <button
+                type="submit"
+                className="group flex h-12 shrink-0 cursor-pointer items-center justify-center gap-2 rounded-full bg-cream px-6 text-sm font-semibold text-forest-deep transition-all duration-150 hover:-translate-y-0.5 hover:bg-white"
+              >
+                Subscribe
+                <ArrowRight
+                  className="h-4 w-4 transition-transform group-hover:translate-x-0.5"
+                  aria-hidden
+                />
+              </button>
+            </form>
+            <p className="mt-4 text-xs text-cream/50">
+              Join 12,000+ cooks. We only send what we'd want to receive ourselves.
+            </p>
+          </Reveal>
+        </div>
+      </section>
     </>
   );
 }

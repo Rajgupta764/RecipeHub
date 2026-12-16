@@ -51,8 +51,8 @@ function initials(name: string): string {
 function Stat({ value, label }: { value: number; label: string }) {
   return (
     <div className="text-center">
-      <p className="font-heading text-2xl font-semibold text-ink">{value}</p>
-      <p className="text-xs font-semibold uppercase tracking-wide text-muted">{label}</p>
+      <p className="font-heading text-2xl font-semibold text-cream">{value}</p>
+      <p className="text-xs font-semibold uppercase tracking-wide text-cream/60">{label}</p>
     </div>
   );
 }
@@ -78,7 +78,7 @@ function ProfileRecipes({ username }: { username: string }) {
   const items = query.data?.items ?? [];
   if (items.length === 0) {
     return (
-      <p className="rounded-xl border border-dashed border-line px-4 py-10 text-center text-sm text-muted">
+      <p className="rounded-xl border border-dashed border-forest/10 px-4 py-10 text-center text-sm text-muted-grey">
         No public recipes yet.
       </p>
     );
@@ -106,7 +106,7 @@ function SavedRecipes() {
   if (query.isLoading) return <CardGridSkeleton />;
   if (items.length === 0) {
     return (
-      <p className="rounded-xl border border-dashed border-line px-4 py-10 text-center text-sm text-muted">
+      <p className="rounded-xl border border-dashed border-forest/10 px-4 py-10 text-center text-sm text-muted-grey">
         Nothing saved yet — tap the heart on any recipe to keep it here.
       </p>
     );
@@ -153,7 +153,7 @@ function UserAttempts({ username }: { username: string }) {
   const items = query.data?.items ?? [];
   if (items.length === 0) {
     return (
-      <p className="rounded-xl border border-dashed border-line px-4 py-10 text-center text-sm text-muted">
+      <p className="rounded-xl border border-dashed border-forest/10 px-4 py-10 text-center text-sm text-muted-grey">
         No attempts shared yet.
       </p>
     );
@@ -161,8 +161,8 @@ function UserAttempts({ username }: { username: string }) {
   return (
     <ul className="grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
       {items.map((attempt) => (
-        <li key={attempt.id} className="overflow-hidden rounded-xl border border-line bg-card">
-          <div className="aspect-square overflow-hidden bg-sage">
+        <li key={attempt.id} className="overflow-hidden rounded-xl border border-forest/10 bg-card">
+          <div className="aspect-square overflow-hidden bg-tint">
             <img
               src={attempt.imageUrl}
               alt={`Attempt by ${attempt.author.name}`}
@@ -174,14 +174,14 @@ function UserAttempts({ username }: { username: string }) {
             {attempt.recipe ? (
               <Link
                 to={`/recipes/${attempt.recipe.slug}`}
-                className="block truncate text-sm font-semibold text-ink hover:text-forest"
+                className="block truncate text-sm font-semibold text-ink-deep hover:text-forest-deep"
               >
                 {attempt.recipe.title}
               </Link>
             ) : (
-              <p className="text-sm font-semibold text-ink">Cooked attempt</p>
+              <p className="text-sm font-semibold text-ink-deep">Cooked attempt</p>
             )}
-            <p className="mt-0.5 text-xs text-muted">
+            <p className="mt-0.5 text-xs text-muted-grey">
               {new Date(attempt.createdAt).toLocaleDateString(undefined, {
                 month: 'short',
                 day: 'numeric',
@@ -189,7 +189,7 @@ function UserAttempts({ username }: { username: string }) {
               })}
             </p>
             {attempt.note && (
-              <p className="mt-1 line-clamp-2 text-xs leading-relaxed text-muted">{attempt.note}</p>
+              <p className="mt-1 line-clamp-2 text-xs leading-relaxed text-muted-grey">{attempt.note}</p>
             )}
           </div>
         </li>
@@ -329,7 +329,7 @@ export function ProfilePage() {
           description="This cook may have changed their username."
         />
         <div className="mt-6 text-center">
-          <Link to="/" className="text-sm font-semibold text-forest hover:underline">
+          <Link to="/" className="text-sm font-semibold text-forest-deep hover:underline">
             Back to Discover
           </Link>
         </div>
@@ -343,13 +343,31 @@ export function ProfilePage() {
   });
 
   return (
-    <div className="container-page section">
-      <div className="max-w-3xl">
-        {/* Header card — DESIGN §5.6 */}
-        <div className="rounded-panel border border-line bg-card p-6 shadow-soft sm:p-8">
+    <>
+      {/* Dark profile banner — DESIGN §5.6 */}
+      <section className="relative isolate overflow-hidden bg-forest-deep">
+        <svg
+          aria-hidden
+          viewBox="0 0 100 100"
+          preserveAspectRatio="none"
+          className="absolute inset-y-0 right-0 z-0 hidden h-full w-[40%] lg:block"
+        >
+          <path
+            d="M34,0 C29,5 25,8 27,14 C30,23 12,27 11,39 C10,51 27,53 25,63 C23,73 11,77 12,87 C13,94 17,98 19,100 L100,100 L100,0 Z"
+            className="fill-accent-green/15"
+          />
+        </svg>
+        <img
+          src="/ingredients/leaf.png"
+          alt=""
+          aria-hidden
+          className="animate-float-slow absolute -left-4 bottom-6 z-0 hidden w-24 opacity-60 blur-[2px] lg:block"
+        />
+
+        <div className="container-page relative z-10 pb-8 pt-12 lg:pt-16">
           <div className="flex flex-col gap-6 sm:flex-row sm:items-start">
             <div className="relative shrink-0">
-              <div className="h-24 w-24 overflow-hidden rounded-full ring-4 ring-sage">
+              <div className="h-28 w-28 overflow-hidden rounded-full ring-4 ring-white/20">
                 {profile.avatarUrl ? (
                   <img
                     src={profile.avatarUrl}
@@ -357,7 +375,7 @@ export function ProfilePage() {
                     className="h-full w-full object-cover"
                   />
                 ) : (
-                  <span className="flex h-full w-full items-center justify-center bg-forest font-heading text-2xl text-cream">
+                  <span className="flex h-full w-full items-center justify-center bg-white/10 font-heading text-3xl text-cream">
                     {initials(profile.name)}
                   </span>
                 )}
@@ -379,7 +397,7 @@ export function ProfilePage() {
                     type="button"
                     aria-label="Change photo"
                     onClick={() => fileInputRef.current?.click()}
-                    className="absolute -bottom-1 -right-1 cursor-pointer rounded-full border border-line bg-card p-2 text-ink shadow-soft hover:bg-sage"
+                    className="absolute -bottom-1 -right-1 cursor-pointer rounded-full border border-white/20 bg-white/10 p-2 text-cream shadow-soft hover:bg-white/20"
                   >
                     <Camera className="h-4 w-4" aria-hidden />
                   </button>
@@ -390,14 +408,17 @@ export function ProfilePage() {
             <div className="min-w-0 flex-1">
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div>
-                  <h1 className="font-heading text-3xl font-semibold text-ink">{profile.name}</h1>
-                  <p className="mt-0.5 text-muted">@{profile.username}</p>
+                  <h1 className="font-heading text-3xl font-semibold text-cream lg:text-4xl">
+                    {profile.name}
+                  </h1>
+                  <p className="mt-0.5 text-cream/60">@{profile.username}</p>
                 </div>
                 <div className="flex gap-2">
                   {isOwner ? (
                     <Button
                       size="sm"
-                      variant={editing ? 'ghost' : 'outline'}
+                      variant={editing ? 'ghost' : 'light'}
+                      className={editing ? 'text-cream hover:bg-white/10' : undefined}
                       onClick={() => setEditing((v) => !v)}
                     >
                       <Pencil className="h-4 w-4" aria-hidden />
@@ -406,7 +427,7 @@ export function ProfilePage() {
                   ) : status === 'authenticated' ? (
                     <Button
                       size="sm"
-                      variant={profile.isFollowing ? 'outline' : 'primary'}
+                      variant={profile.isFollowing ? 'light' : 'primary'}
                       loading={followMutation.isPending}
                       onClick={() => followMutation.mutate(!profile.isFollowing)}
                     >
@@ -422,7 +443,7 @@ export function ProfilePage() {
                     </Button>
                   ) : (
                     <Link to="/login">
-                      <Button size="sm">
+                      <Button size="sm" variant="light">
                         <UserPlus className="h-4 w-4" aria-hidden /> Follow
                       </Button>
                     </Link>
@@ -430,15 +451,17 @@ export function ProfilePage() {
                 </div>
               </div>
 
-              {profile.bio && <p className="mt-3 text-sm leading-relaxed text-ink">{profile.bio}</p>}
+              {profile.bio && (
+                <p className="mt-3 max-w-2xl text-sm leading-relaxed text-cream/75">{profile.bio}</p>
+              )}
 
-              <div className="mt-5 flex max-w-sm items-center justify-between border-t border-line pt-4">
+              <div className="mt-5 flex max-w-sm items-center justify-between border-t border-white/15 pt-4">
                 <Stat value={profile.recipesCount} label="Recipes" />
                 <Stat value={profile.followersCount} label="Followers" />
                 <Stat value={profile.followingCount} label="Following" />
               </div>
 
-              <div className="mt-4 flex flex-wrap items-center gap-2 text-xs text-muted">
+              <div className="mt-4 flex flex-wrap items-center gap-2 text-xs text-cream/50">
                 <span>Joined {joined}</span>
                 {profile.email && <span>· {profile.email}</span>}
               </div>
@@ -446,11 +469,11 @@ export function ProfilePage() {
           </div>
 
           {profile.interests.length > 0 && (
-            <div className="mt-6 flex flex-wrap gap-2 border-t border-line pt-5">
+            <div className="mt-6 flex flex-wrap gap-2">
               {profile.interests.map((interest) => (
                 <span
                   key={interest}
-                  className="rounded-full bg-sage px-3 py-1 text-sm font-medium text-ink"
+                  className="rounded-full border border-white/20 bg-white/10 px-3 py-1 text-sm font-medium text-cream"
                 >
                   {interest}
                 </span>
@@ -458,7 +481,10 @@ export function ProfilePage() {
             </div>
           )}
         </div>
+      </section>
 
+      <div className="container-page pb-16 pt-8">
+        <div className="max-w-3xl">
         {actionError && (
           <p role="alert" className="mt-4 rounded-xl bg-terracotta/10 px-4 py-3 text-sm text-terracotta">
             {actionError}
@@ -469,9 +495,9 @@ export function ProfilePage() {
           <form
             onSubmit={handleSubmit((values) => saveProfile.mutate(values))}
             noValidate
-            className="mt-6 rounded-panel border border-line bg-card p-6 shadow-soft"
+            className="mt-6 rounded-panel border border-forest/10 bg-card p-6 shadow-soft"
           >
-            <h2 className="font-heading text-xl font-semibold text-ink">Edit profile</h2>
+            <h2 className="font-heading text-xl font-semibold text-ink-deep">Edit profile</h2>
             <div className="mt-5 space-y-4">
               <TextField
                 label="Display name"
@@ -479,7 +505,7 @@ export function ProfilePage() {
                 {...register('name')}
               />
               <div>
-                <label htmlFor="bio" className="block text-sm font-semibold text-ink">
+                <label htmlFor="bio" className="block text-sm font-semibold text-ink-deep">
                   Bio
                 </label>
                 <textarea
@@ -487,8 +513,8 @@ export function ProfilePage() {
                   rows={3}
                   placeholder="Home cook, chilli enthusiast, pasta believer…"
                   aria-invalid={errors.bio ? true : undefined}
-                  className={`mt-1.5 w-full rounded-xl border bg-card px-4 py-3 text-base text-ink outline-none transition-shadow placeholder:text-muted/70 focus:ring-2 focus:ring-forest ${
-                    errors.bio ? 'border-terracotta' : 'border-line'
+                  className={`mt-1.5 w-full rounded-xl border bg-card px-4 py-3 text-base text-ink-deep outline-none transition-shadow placeholder:text-muted-grey/70 focus:ring-2 focus:ring-accent-green ${
+                    errors.bio ? 'border-terracotta' : 'border-forest/10'
                   }`}
                   {...register('bio')}
                 />
@@ -520,7 +546,7 @@ export function ProfilePage() {
 
       {/* Tabs — DESIGN §5.6 */}
       <div className="mt-10">
-        <div className="flex gap-6 border-b border-line" role="tablist" aria-label="Profile sections">
+        <div className="flex gap-6 border-b border-forest/10" role="tablist" aria-label="Profile sections">
           {(isOwner
             ? [
                 { key: 'recipes' as const, label: 'Recipes' },
@@ -541,8 +567,8 @@ export function ProfilePage() {
                 onClick={() => setTab(entry.key)}
                 className={`-mb-px cursor-pointer border-b-2 px-1 pb-3 text-sm font-semibold transition-colors ${
                   active
-                    ? 'border-forest text-forest'
-                    : 'border-transparent text-muted hover:text-ink'
+                    ? 'border-accent-green text-ink-deep'
+                    : 'border-transparent text-muted-grey hover:text-ink-deep'
                 }`}
               >
                 {entry.label}
@@ -557,6 +583,7 @@ export function ProfilePage() {
           {tab === 'attempts' && username && <UserAttempts username={username} />}
         </div>
       </div>
-    </div>
+      </div>
+    </>
   );
 }

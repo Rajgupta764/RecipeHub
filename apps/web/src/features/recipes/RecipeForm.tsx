@@ -133,12 +133,12 @@ function IngredientCombobox({
         placeholder="e.g. potato, rice, ghee…"
         aria-label="Ingredient"
         aria-invalid={error ? true : undefined}
-        className={`h-11 w-full rounded-xl border bg-card px-4 text-base text-ink outline-none transition-shadow placeholder:text-muted/70 focus:ring-2 focus:ring-forest ${
-          error ? 'border-terracotta' : 'border-line'
+        className={`h-11 w-full rounded-xl border bg-card px-4 text-base text-ink-deep outline-none transition-shadow placeholder:text-muted-grey/70 focus:ring-2 focus:ring-accent-green ${
+          error ? 'border-terracotta' : 'border-forest/10'
         }`}
       />
       {open && suggestions.length > 0 && (
-        <ul className="absolute left-0 top-12 z-30 max-h-52 w-full overflow-auto rounded-xl border border-line bg-card shadow-soft">
+        <ul className="absolute left-0 top-12 z-30 max-h-52 w-full overflow-auto rounded-xl border border-forest/10 bg-card shadow-soft">
           {suggestions.map((s, i) => (
             <li key={s.id}>
               <button
@@ -149,16 +149,16 @@ function IngredientCombobox({
                   setOpen(false);
                 }}
                 className={`flex w-full cursor-pointer items-center gap-2 px-4 py-2.5 text-left text-sm ${
-                  i === active ? 'bg-sage' : 'bg-card'
-                } hover:bg-sage`}
+                  i === active ? 'bg-tint' : 'bg-card'
+                } hover:bg-tint`}
               >
                 <span
                   className={`h-2 w-2 shrink-0 rounded-full ${s.isVeg ? 'bg-veg' : 'bg-terracotta'}`}
                   aria-hidden
                 />
-                <span className="truncate text-ink">{s.name}</span>
+                <span className="truncate text-ink-deep">{s.name}</span>
                 {s.isStaple && (
-                  <span className="ml-auto text-[10px] font-semibold uppercase tracking-wide text-muted">
+                  <span className="ml-auto text-[10px] font-semibold uppercase tracking-wide text-muted-grey">
                     staple
                   </span>
                 )}
@@ -295,7 +295,7 @@ export function RecipeForm({ initial }: RecipeFormProps) {
   const categories = catalogQuery.data?.categories ?? [];
   const cuisines = catalogQuery.data?.cuisines ?? [];
   const selectClass =
-    'mt-1.5 h-11 w-full rounded-xl border border-line bg-card px-4 text-base text-ink outline-none focus:ring-2 focus:ring-forest';
+    'mt-1.5 h-11 w-full rounded-xl border border-forest/10 bg-card px-4 text-base text-ink-deep outline-none focus:ring-2 focus:ring-accent-green';
 
   const formError = submit.error ? getErrorMessage(submit.error) : null;
 
@@ -317,8 +317,8 @@ export function RecipeForm({ initial }: RecipeFormProps) {
       )}
 
       {/* Cover dropzone */}
-      <div className="rounded-panel border border-line bg-card p-6">
-        <p className="text-sm font-semibold text-ink">Cover photo</p>
+      <div className="rounded-panel border border-forest/10 bg-card p-6">
+        <p className="text-sm font-semibold text-ink-deep">Cover photo</p>
         <input
           ref={fileRef}
           type="file"
@@ -333,18 +333,18 @@ export function RecipeForm({ initial }: RecipeFormProps) {
         <button
           type="button"
           onClick={() => fileRef.current?.click()}
-          className="mt-3 flex min-h-44 w-full cursor-pointer flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed border-line bg-cream/50 p-6 text-center transition-colors hover:border-forest hover:bg-sage/40"
+          className="mt-3 flex min-h-44 w-full cursor-pointer flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed border-forest/10 bg-cream/50 p-6 text-center transition-colors hover:border-forest-deep hover:bg-tint/40"
         >
           {coverPreview ? (
             <img src={coverPreview} alt="Cover preview" className="max-h-56 rounded-lg object-cover" />
           ) : (
             <>
-              <ImagePlus className="h-8 w-8 text-muted" aria-hidden />
-              <span className="text-sm font-semibold text-ink">Click to upload a cover</span>
-              <span className="text-xs text-muted">JPEG, PNG or WebP · max 5 MB</span>
+              <ImagePlus className="h-8 w-8 text-muted-grey" aria-hidden />
+              <span className="text-sm font-semibold text-ink-deep">Click to upload a cover</span>
+              <span className="text-xs text-muted-grey">JPEG, PNG or WebP · max 5 MB</span>
             </>
           )}
-          {coverPreview && <span className="text-xs font-semibold text-forest">Change photo</span>}
+          {coverPreview && <span className="text-xs font-semibold text-forest-deep">Change photo</span>}
         </button>
         {coverFile && (
           <p className="mt-2 flex items-center gap-1 text-xs text-veg">
@@ -354,8 +354,8 @@ export function RecipeForm({ initial }: RecipeFormProps) {
       </div>
 
       {/* Basics */}
-      <div className="rounded-panel border border-line bg-card p-6">
-        <p className="text-sm font-semibold text-ink">Basics</p>
+      <div className="rounded-panel border border-forest/10 bg-card p-6">
+        <p className="text-sm font-semibold text-ink-deep">Basics</p>
         <div className="mt-4 space-y-4">
           <TextField
             label="Title"
@@ -364,7 +364,7 @@ export function RecipeForm({ initial }: RecipeFormProps) {
             {...register('title')}
           />
           <div>
-            <label htmlFor="description" className="block text-sm font-semibold text-ink">
+            <label htmlFor="description" className="block text-sm font-semibold text-ink-deep">
               Description
             </label>
             <textarea
@@ -372,8 +372,8 @@ export function RecipeForm({ initial }: RecipeFormProps) {
               rows={3}
               placeholder="What makes this dish special?"
               aria-invalid={errors.description ? true : undefined}
-              className={`mt-1.5 w-full rounded-xl border bg-card px-4 py-3 text-base text-ink outline-none transition-shadow placeholder:text-muted/70 focus:ring-2 focus:ring-forest ${
-                errors.description ? 'border-terracotta' : 'border-line'
+              className={`mt-1.5 w-full rounded-xl border bg-card px-4 py-3 text-base text-ink-deep outline-none transition-shadow placeholder:text-muted-grey/70 focus:ring-2 focus:ring-accent-green ${
+                errors.description ? 'border-terracotta' : 'border-forest/10'
               }`}
               {...register('description')}
             />
@@ -407,9 +407,9 @@ export function RecipeForm({ initial }: RecipeFormProps) {
               {...register('servings')}
             />
             <div>
-              <span className="block text-sm font-semibold text-ink">Diet</span>
-              <label className="mt-1.5 flex h-11 cursor-pointer items-center gap-2 rounded-xl border border-line bg-card px-4 text-sm text-ink">
-                <input type="checkbox" className="h-4 w-4 accent-forest" {...register('isVeg')} />
+              <span className="block text-sm font-semibold text-ink-deep">Diet</span>
+              <label className="mt-1.5 flex h-11 cursor-pointer items-center gap-2 rounded-xl border border-forest/10 bg-card px-4 text-sm text-ink-deep">
+                <input type="checkbox" className="h-4 w-4 accent-forest-deep" {...register('isVeg')} />
                 Vegetarian
               </label>
             </div>
@@ -417,7 +417,7 @@ export function RecipeForm({ initial }: RecipeFormProps) {
 
           <div className="grid gap-4 sm:grid-cols-2">
             <div>
-              <label htmlFor="categoryId" className="block text-sm font-semibold text-ink">
+              <label htmlFor="categoryId" className="block text-sm font-semibold text-ink-deep">
                 Category
               </label>
               <select
@@ -440,7 +440,7 @@ export function RecipeForm({ initial }: RecipeFormProps) {
               )}
             </div>
             <div>
-              <label htmlFor="cuisineId" className="block text-sm font-semibold text-ink">
+              <label htmlFor="cuisineId" className="block text-sm font-semibold text-ink-deep">
                 Cuisine
               </label>
               <select
@@ -465,7 +465,7 @@ export function RecipeForm({ initial }: RecipeFormProps) {
           </div>
 
           <fieldset>
-            <legend className="text-sm font-semibold text-ink">Visibility</legend>
+            <legend className="text-sm font-semibold text-ink-deep">Visibility</legend>
             <div className="mt-2 flex gap-4">
               {(
                 [
@@ -477,19 +477,19 @@ export function RecipeForm({ initial }: RecipeFormProps) {
                   key={opt.value}
                   className={`flex flex-1 cursor-pointer items-start gap-3 rounded-xl border p-4 transition-colors ${
                     watch('visibility') === opt.value
-                      ? 'border-forest bg-sage/50 ring-1 ring-forest'
-                      : 'border-line bg-card'
+                      ? 'border-forest-deep bg-tint/50 ring-1 ring-forest-deep'
+                      : 'border-forest/10 bg-card'
                   }`}
                 >
                   <input
                     type="radio"
                     value={opt.value}
-                    className="mt-1 accent-forest"
+                    className="mt-1 accent-forest-deep"
                     {...register('visibility')}
                   />
                   <span>
-                    <span className="block text-sm font-semibold text-ink">{opt.label}</span>
-                    <span className="block text-xs text-muted">{opt.hint}</span>
+                    <span className="block text-sm font-semibold text-ink-deep">{opt.label}</span>
+                    <span className="block text-xs text-muted-grey">{opt.hint}</span>
                   </span>
                 </label>
               ))}
@@ -499,9 +499,9 @@ export function RecipeForm({ initial }: RecipeFormProps) {
       </div>
 
       {/* Ingredients */}
-      <div className="rounded-panel border border-line bg-card p-6">
+      <div className="rounded-panel border border-forest/10 bg-card p-6">
         <div className="flex items-center justify-between">
-          <p className="text-sm font-semibold text-ink">Ingredients</p>
+          <p className="text-sm font-semibold text-ink-deep">Ingredients</p>
           <Button
             type="button"
             variant="ghost"
@@ -544,14 +544,14 @@ export function RecipeForm({ initial }: RecipeFormProps) {
                 placeholder="Qty"
                 aria-label="Quantity"
                 aria-invalid={errors.ingredients?.[index]?.quantity ? true : undefined}
-                className={`h-11 w-full rounded-xl border bg-card px-3 text-base text-ink outline-none focus:ring-2 focus:ring-forest ${
-                  errors.ingredients?.[index]?.quantity ? 'border-terracotta' : 'border-line'
+                className={`h-11 w-full rounded-xl border bg-card px-3 text-base text-ink-deep outline-none focus:ring-2 focus:ring-accent-green ${
+                  errors.ingredients?.[index]?.quantity ? 'border-terracotta' : 'border-forest/10'
                 }`}
                 {...register(`ingredients.${index}.quantity`, { valueAsNumber: true })}
               />
               <select
                 aria-label="Unit"
-                className="h-11 w-full rounded-xl border border-line bg-card px-3 text-base text-ink outline-none focus:ring-2 focus:ring-forest"
+                className="h-11 w-full rounded-xl border border-forest/10 bg-card px-3 text-base text-ink-deep outline-none focus:ring-2 focus:ring-accent-green"
                 {...register(`ingredients.${index}.unit`)}
               >
                 {UNITS.map((u) => (
@@ -565,7 +565,7 @@ export function RecipeForm({ initial }: RecipeFormProps) {
                 aria-label="Remove ingredient"
                 onClick={() => removeIngredient(index)}
                 disabled={ingredientFields.length === 1}
-                className="mt-1 cursor-pointer rounded-lg p-2.5 text-muted hover:bg-sage hover:text-terracotta disabled:cursor-not-allowed disabled:opacity-40"
+                className="mt-1 cursor-pointer rounded-lg p-2.5 text-muted-grey hover:bg-tint hover:text-terracotta disabled:cursor-not-allowed disabled:opacity-40"
               >
                 <Trash2 className="h-4 w-4" aria-hidden />
               </button>
@@ -584,9 +584,9 @@ export function RecipeForm({ initial }: RecipeFormProps) {
       </div>
 
       {/* Instructions */}
-      <div className="rounded-panel border border-line bg-card p-6">
+      <div className="rounded-panel border border-forest/10 bg-card p-6">
         <div className="flex items-center justify-between">
-          <p className="text-sm font-semibold text-ink">Instructions</p>
+          <p className="text-sm font-semibold text-ink-deep">Instructions</p>
           <Button type="button" variant="ghost" size="sm" onClick={() => appendStep({ text: '' })}>
             <Plus className="h-4 w-4" aria-hidden /> Add step
           </Button>
@@ -601,8 +601,8 @@ export function RecipeForm({ initial }: RecipeFormProps) {
                 rows={2}
                 placeholder={`Step ${index + 1}…`}
                 aria-label={`Step ${index + 1}`}
-                className={`min-h-16 w-full rounded-xl border bg-card px-4 py-3 text-base text-ink outline-none transition-shadow placeholder:text-muted/70 focus:ring-2 focus:ring-forest ${
-                  errors.instructions?.[index]?.text ? 'border-terracotta' : 'border-line'
+                className={`min-h-16 w-full rounded-xl border bg-card px-4 py-3 text-base text-ink-deep outline-none transition-shadow placeholder:text-muted-grey/70 focus:ring-2 focus:ring-accent-green ${
+                  errors.instructions?.[index]?.text ? 'border-terracotta' : 'border-forest/10'
                 }`}
                 {...register(`instructions.${index}.text`)}
               />
@@ -611,7 +611,7 @@ export function RecipeForm({ initial }: RecipeFormProps) {
                 aria-label="Remove step"
                 onClick={() => removeStep(index)}
                 disabled={stepFields.length === 1}
-                className="mt-2 cursor-pointer rounded-lg p-2.5 text-muted hover:bg-sage hover:text-terracotta disabled:cursor-not-allowed disabled:opacity-40"
+                className="mt-2 cursor-pointer rounded-lg p-2.5 text-muted-grey hover:bg-tint hover:text-terracotta disabled:cursor-not-allowed disabled:opacity-40"
               >
                 <Trash2 className="h-4 w-4" aria-hidden />
               </button>

@@ -7,6 +7,7 @@ import { Button } from '../../components/ui/Button';
 import { TextField } from '../../components/ui/TextField';
 import { getErrorMessage } from '../../lib/api';
 import { useAuth } from './authStore';
+import { AuthLayout } from './AuthLayout';
 
 const loginSchema = z.object({
   emailOrUsername: z.string().min(1, 'Enter your email or username'),
@@ -40,48 +41,56 @@ export function LoginPage() {
   }
 
   return (
-    <div className="container-page flex min-h-[70vh] items-center justify-center section">
-      <div className="w-full max-w-md rounded-panel border border-line bg-card p-8 shadow-soft">
-        <p className="eyebrow">— Welcome back</p>
-        <h1 className="mt-2 text-3xl font-semibold">Log in</h1>
-        <p className="mt-2 text-sm text-muted">
-          Pick up where you left off — your recipes and plans await.
-        </p>
-
-        {serverError && (
-          <p role="alert" className="mt-4 rounded-xl bg-terracotta/10 px-4 py-3 text-sm text-terracotta">
-            {serverError}
-          </p>
-        )}
-
-        <form onSubmit={handleSubmit(onSubmit)} noValidate className="mt-6 space-y-4">
-          <TextField
-            label="Email or username"
-            autoComplete="username"
-            placeholder="you@example.com"
-            error={errors.emailOrUsername?.message}
-            {...register('emailOrUsername')}
-          />
-          <TextField
-            label="Password"
-            type="password"
-            autoComplete="current-password"
-            placeholder="••••••••"
-            error={errors.password?.message}
-            {...register('password')}
-          />
-          <Button type="submit" className="w-full" loading={isSubmitting}>
-            Log in
-          </Button>
-        </form>
-
-        <p className="mt-6 text-center text-sm text-muted">
+    <AuthLayout
+      eyebrow="Welcome back"
+      headline={
+        <>
+          Good to see <span className="italic text-accent-green">you</span> again
+        </>
+      }
+      description="Your saved recipes, meal plans and followers are exactly where you left them."
+      benefits={[
+        'Save recipes to your own cookbook',
+        'Plan the week in a couple of minutes',
+        'Follow cooks and join the conversation',
+      ]}
+      cardTitle="Log in"
+      cardDescription="Pick up where you left off — your recipes and plans await."
+      footer={
+        <>
           New here?{' '}
-          <Link to="/register" className="font-semibold text-forest hover:underline">
+          <Link to="/register" className="font-semibold text-forest-deep hover:text-accent-green">
             Create an account
           </Link>
+        </>
+      }
+    >
+      {serverError && (
+        <p role="alert" className="mt-4 rounded-xl bg-terracotta/10 px-4 py-3 text-sm text-terracotta">
+          {serverError}
         </p>
-      </div>
-    </div>
+      )}
+
+      <form onSubmit={handleSubmit(onSubmit)} noValidate className="mt-6 space-y-4">
+        <TextField
+          label="Email or username"
+          autoComplete="username"
+          placeholder="you@example.com"
+          error={errors.emailOrUsername?.message}
+          {...register('emailOrUsername')}
+        />
+        <TextField
+          label="Password"
+          type="password"
+          autoComplete="current-password"
+          placeholder="••••••••"
+          error={errors.password?.message}
+          {...register('password')}
+        />
+        <Button type="submit" className="w-full" loading={isSubmitting}>
+          Log in
+        </Button>
+      </form>
+    </AuthLayout>
   );
 }

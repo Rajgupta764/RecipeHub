@@ -396,6 +396,17 @@ describe('Recipes (e2e)', () => {
       expect(res.body[0]).toHaveProperty('recipesCount');
       expect(res.body[0]).toHaveProperty('followersCount');
       expect(res.body[0]).toHaveProperty('username');
+      // anonymous viewers get no follow state
+      expect(res.body[0]).not.toHaveProperty('isFollowing');
+    }
+
+    // signed-in viewers get isFollowing so follow buttons init correctly
+    const authed = await request(app.getHttpServer())
+      .get('/api/v1/users/popular')
+      .set(auth(authorToken))
+      .expect(200);
+    if (authed.body.length > 0) {
+      expect(authed.body[0]).toHaveProperty('isFollowing', expect.any(Boolean));
     }
   });
 

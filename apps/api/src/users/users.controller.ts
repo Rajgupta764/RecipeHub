@@ -61,11 +61,11 @@ export class UsersController {
     return this.recipes.myRecipes(user.id, query.includePrivate ?? false, query);
   }
 
-  /** Home "Popular home cooks" (DESIGN §5.1). */
-  @Public()
+  /** Home "Popular home cooks" (DESIGN §5.1) — viewer-aware so follow buttons init correctly. */
+  @Authenticate({ optional: true })
   @Get('popular')
-  popular() {
-    return this.users.popular();
+  popular(@CurrentUser() viewer: User | null) {
+    return this.users.popular(viewer);
   }
 
   @Post('me/avatar')

@@ -1,0 +1,35 @@
+/**
+ * RecipeHub design tokens — CSS custom properties.
+ * Source of truth for the visual language extracted from the approved hero/navbar.
+ * Tailwind utilities are generated from the same values in tailwind.config.js;
+ * use the Tailwind classes in components, and these variables in plain CSS /
+ * SVG / inline styles where a utility class cannot reach.
+ */
+:root {
+  /* Backgrounds */
+  --color-cream: #fbf9f1;
+  --color-tint: #f3f6ec;
+  --color-card: #ffffff;
+
+  /* Brand */
+  --color-forest: #153d2b;
+  --color-forest-dark: #0e2e20;
+  --color-leaf: #5b8c2a;
+
+  /* Text */
+  --color-ink: #14281e;
+  --color-muted: #3f4a43;
+
+  /* Lines & shadows */
+  --color-border: rgb(21 61 43 / 0.1);
+  --shadow-soft: 0 8px 24px rgba(0, 0, 0, 0.08);
+
+  /* Shapes */
+  --radius-card: 24px;
+  --radius-panel: 28px;
+  --radius-pill: 9999px;
+
+  /* Typography */
+  --font-heading: 'Playfair Display', Georgia, serif;
+  --font-body: Inter, 'DM Sans', system-ui, sans-serif;
+}

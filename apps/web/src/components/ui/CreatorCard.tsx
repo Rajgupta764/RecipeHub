@@ -35,21 +35,21 @@ export function CreatorCard({
   const avatar = avatarUrl ? (
     <img src={avatarUrl} alt="" className="h-11 w-11 rounded-full object-cover" />
   ) : (
-    <span className="flex h-11 w-11 items-center justify-center rounded-full bg-sage font-semibold text-forest">
+    <span className="flex h-11 w-11 items-center justify-center rounded-full bg-tint font-semibold text-forest-deep">
       {initials(name)}
     </span>
   );
 
   const identity = (
     <div className="min-w-0 flex-1">
-      <p className="truncate font-semibold text-ink">{name}</p>
-      {meta && <p className="truncate text-sm text-muted">{meta}</p>}
+      <p className="truncate font-semibold text-ink-deep">{name}</p>
+      {meta && <p className="truncate text-sm text-muted-grey">{meta}</p>}
     </div>
   );
 
   if (variant === 'vertical') {
     return (
-      <div className="flex flex-col items-center rounded-card border border-line bg-card p-5 text-center">
+      <div className="flex flex-col items-center rounded-card border border-forest/10 bg-card p-5 text-center">
         {profileLink ? (
           <Link to={profileLink} aria-label={`${name}'s profile`}>
             {avatar}
@@ -64,7 +64,7 @@ export function CreatorCard({
   }
 
   return (
-    <div className="flex items-center gap-3 rounded-card border border-line bg-card p-4">
+    <div className="flex items-center gap-3 rounded-card border border-forest/10 bg-card p-4">
       {profileLink ? (
         <Link to={profileLink} aria-label={`${name}'s profile`} className="shrink-0">
           {avatar}

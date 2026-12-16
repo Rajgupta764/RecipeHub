@@ -105,6 +105,8 @@ export interface PopularCook {
   avatarUrl: string | null;
   recipesCount: number;
   followersCount: number;
+  /** Present for signed-in viewers. */
+  isFollowing?: boolean;
 }
 
 export interface MatchInfo {

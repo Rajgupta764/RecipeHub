@@ -1,10 +1,12 @@
 import { Outlet } from 'react-router-dom';
 import { Footer } from './Footer';
 import { NavBar } from './NavBar';
+import { ScrollToTop } from './ScrollToTop';
 
 export function AppLayout() {
   return (
-    <div className="flex min-h-screen flex-col bg-cream">
+    <div className="flex min-h-screen flex-col bg-cream-warm">
+      <ScrollToTop />
       <NavBar />
       <main className="flex-1">
         <Outlet />

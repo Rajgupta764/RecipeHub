@@ -30,8 +30,8 @@ export function RatingStars({
           <Star
             aria-hidden
             className={`${sizeMap[size]} transition-colors duration-150 ${
-              filled ? 'fill-terracotta text-terracotta' : 'fill-transparent text-line'
-            } ${interactive ? 'cursor-pointer hover:fill-terracotta hover:text-terracotta' : ''}`}
+              filled ? 'fill-accent-green text-accent-green' : 'fill-transparent text-forest/20'
+            } ${interactive ? 'cursor-pointer hover:fill-accent-green hover:text-accent-green' : ''}`}
           />
         );
 

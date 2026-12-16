@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Button } from '../../components/ui/Button';
 import { EmptyState } from '../../components/ui/EmptyState';
+import { PageHeader } from '../../components/ui/PageHeader';
 import { RecipeCard } from '../../components/ui/RecipeCard';
 import { RecipeCardSkeleton } from '../../components/ui/Skeleton';
 import { api, getErrorMessage } from '../../lib/api';
@@ -39,20 +40,20 @@ export function MyRecipesPage() {
   const items = myQuery.data?.items ?? [];
 
   return (
-    <div className="container-page section">
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <p className="eyebrow">— Your kitchen</p>
-          <h1 className="mt-2 text-3xl font-semibold lg:text-4xl">My recipes</h1>
-          <p className="mt-2 text-muted">Public and private drafts you've published.</p>
-        </div>
-        <Link to="/create">
-          <Button>
+    <>
+      <PageHeader
+        eyebrow="Your kitchen"
+        title="My recipes"
+        description="Public and private drafts you've published."
+      >
+        <Link to="/create" className="mt-6 inline-block">
+          <Button variant="light">
             <Plus className="h-4 w-4" aria-hidden /> New recipe
           </Button>
         </Link>
-      </div>
+      </PageHeader>
 
+      <div className="container-page pb-16 pt-10">
       {error && (
         <p role="alert" className="mt-6 rounded-xl bg-terracotta/10 px-4 py-3 text-sm text-terracotta">
           {error}
@@ -83,7 +84,7 @@ export function MyRecipesPage() {
                   <Link
                     to={`/recipes/${recipe.slug}/edit`}
                     aria-label={`Edit ${recipe.title}`}
-                    className="rounded-full bg-card/95 p-2 text-ink shadow-soft hover:bg-sage"
+                    className="rounded-full bg-card/95 p-2 text-ink-deep shadow-soft hover:bg-tint"
                   >
                     <Pencil className="h-4 w-4" aria-hidden />
                   </Link>
@@ -91,7 +92,7 @@ export function MyRecipesPage() {
                     type="button"
                     aria-label={`Delete ${recipe.title}`}
                     onClick={() => setPendingDelete(recipe.id)}
-                    className="cursor-pointer rounded-full bg-card/95 p-2 text-terracotta shadow-soft hover:bg-sage"
+                    className="cursor-pointer rounded-full bg-card/95 p-2 text-terracotta shadow-soft hover:bg-tint"
                   >
                     <Trash2 className="h-4 w-4" aria-hidden />
                   </button>
@@ -110,7 +111,7 @@ export function MyRecipesPage() {
                       >
                         Delete
                       </Button>
-                      <Button size="sm" variant="ghost" onClick={() => setPendingDelete(null)}>
+                      <Button size="sm" variant="light" onClick={() => setPendingDelete(null)}>
                         Keep
                       </Button>
                     </div>
@@ -123,10 +124,11 @@ export function MyRecipesPage() {
       </div>
 
       {myQuery.data && myQuery.data.meta.total > items.length && (
-        <p className="mt-6 text-sm text-muted">
+        <p className="mt-6 text-sm text-muted-grey">
           Showing {items.length} of {myQuery.data.meta.total}.
         </p>
       )}
-    </div>
+      </div>
+    </>
   );
 }

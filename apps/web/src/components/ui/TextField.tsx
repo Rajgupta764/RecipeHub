@@ -16,7 +16,7 @@ export const TextField = forwardRef<HTMLInputElement, TextFieldProps>(function T
 
   return (
     <div className={className}>
-      <label htmlFor={inputId} className="block text-sm font-semibold text-ink">
+      <label htmlFor={inputId} className="block text-sm font-semibold text-ink-deep">
         {label}
       </label>
       <input
@@ -24,8 +24,8 @@ export const TextField = forwardRef<HTMLInputElement, TextFieldProps>(function T
         id={inputId}
         aria-invalid={error ? true : undefined}
         aria-describedby={describedBy}
-        className={`mt-1.5 h-11 w-full rounded-xl border bg-card px-4 text-base text-ink outline-none transition-shadow placeholder:text-muted/70 focus:ring-2 focus:ring-forest ${
-          error ? 'border-terracotta' : 'border-line'
+        className={`mt-1.5 h-11 w-full rounded-xl border bg-card px-4 text-base text-ink-deep outline-none transition-shadow placeholder:text-muted-grey/70 focus:ring-2 focus:ring-accent-green ${
+          error ? 'border-terracotta' : 'border-forest/10'
         }`}
         {...rest}
       />
@@ -34,7 +34,7 @@ export const TextField = forwardRef<HTMLInputElement, TextFieldProps>(function T
           {error}
         </p>
       ) : hint ? (
-        <p id={`${inputId}-hint`} className="mt-1.5 text-xs text-muted">
+        <p id={`${inputId}-hint`} className="mt-1.5 text-xs text-muted-grey">
           {hint}
         </p>
       ) : null}

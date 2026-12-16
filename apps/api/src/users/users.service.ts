@@ -22,6 +22,17 @@ export interface ProfileView {
   isFollowing?: boolean;
 }
 
+export interface PopularCookView {
+  id: string;
+  name: string;
+  username: string;
+  avatarUrl: string | null;
+  recipesCount: number;
+  followersCount: number;
+  /** Present for signed-in viewers. */
+  isFollowing?: boolean;
+}
+
 @Injectable()
 export class UsersService {
   constructor(
@@ -124,8 +135,9 @@ export class UsersService {
     });
   }
 
-  /** Home "Popular home cooks": followers first, then recipe volume (DESIGN §5.1). */
-  async popular() {
+  /** Home "Popular home cooks": followers first, then recipe volume (DESIGN §5.1).
+   *  Signed-in viewers also get `isFollowing` so follow buttons start in the right state. */
+  async popular(viewer: User | null = null): Promise<PopularCookView[]> {
     const [users, recipeCounts, followerCounts] = await Promise.all([
       this.prisma.user.findMany({
         select: { id: true, name: true, username: true, avatarUrl: true },
@@ -142,7 +154,7 @@ export class UsersService {
     ]);
     const recipesByUser = new Map(recipeCounts.map((r) => [r.userId, r._count._all]));
     const followersByUser = new Map(followerCounts.map((f) => [f.followingId, f._count._all]));
-    return users
+    const top = users
       .map((u) => ({
         ...u,
         recipesCount: recipesByUser.get(u.id) ?? 0,
@@ -151,6 +163,13 @@ export class UsersService {
       .filter((u) => u.recipesCount > 0 || u.followersCount > 0)
       .sort((a, b) => b.followersCount - a.followersCount || b.recipesCount - a.recipesCount)
       .slice(0, 6);
+    if (!viewer) return top;
+    const follows = await this.prisma.follow.findMany({
+      where: { followerId: viewer.id, followingId: { in: top.map((u) => u.id) } },
+      select: { followingId: true },
+    });
+    const followed = new Set(follows.map((f) => f.followingId));
+    return top.map((u) => ({ ...u, isFollowing: followed.has(u.id) }));
   }
 
   private async counts(userId: string): Promise<{ followersCount: number; followingCount: number }> {
