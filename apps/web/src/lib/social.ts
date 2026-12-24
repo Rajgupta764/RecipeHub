@@ -163,7 +163,7 @@ export function listNotifications(): Promise<{ items: NotificationView[] }> {
 
 // ---------------------------------------------------------------- reports
 export function createReport(input: {
-  targetType: 'RECIPE' | 'COMMENT';
+  targetType: 'RECIPE' | 'COMMENT' | 'DISH_REVIEW';
   targetId: string;
   reason: string;
 }): Promise<{ reported: true }> {

@@ -5,12 +5,18 @@ import { AuthenticationModule, type Duration } from '@nestjs/authentication';
 import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import { AppController } from './app.controller.js';
 import { AppService } from './app.service.js';
+import { AddressesModule } from './addresses/addresses.module.js';
+import { AdminModule } from './admin/admin.module.js';
 import { AuthModule } from './auth/auth.module.js';
 import { HealthModule } from './health/health.module.js';
 import { GroceryModule } from './grocery/grocery.module.js';
+import { AiModule } from './ai/ai.module.js';
+import { KitchensModule } from './kitchens/kitchens.module.js';
 import { MealPlansModule } from './meal-plans/meal-plans.module.js';
+import { OrdersModule } from './orders/orders.module.js';
 import { PrismaModule } from './prisma/prisma.module.js';
 import { RecipesModule } from './recipes/recipes.module.js';
+import { ReviewsModule } from './reviews/reviews.module.js';
 import { SearchModule } from './search/search.module.js';
 import { SocialModule } from './social/social.module.js';
 import { UsersModule } from './users/users.module.js';
@@ -42,6 +48,12 @@ import { UsersModule } from './users/users.module.js';
     SocialModule,
     MealPlansModule,
     GroceryModule,
+    AiModule,
+    KitchensModule,
+    ReviewsModule,
+    OrdersModule,
+    AddressesModule,
+    AdminModule,
     HealthModule,
   ],
   controllers: [AppController],

@@ -12,6 +12,9 @@ const USER_FIELDS = {
   avatarUrl: true,
   interests: true,
   role: true,
+  isBanned: true,
+  banReason: true,
+  bannedAt: true,
   createdAt: true,
   updatedAt: true,
 } satisfies Prisma.UserSelect;
@@ -22,7 +25,7 @@ export class UsersRepository {
 
   async findById(id: string): Promise<User | null> {
     const row = await this.prisma.user.findUnique({ where: { id }, select: USER_FIELDS });
-    return row;
+    return row && !row.isBanned ? row : null;
   }
 
   async findByUsername(username: string): Promise<User | null> {

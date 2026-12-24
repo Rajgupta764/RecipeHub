@@ -1,5 +1,6 @@
 import { create } from 'zustand';
-import { api, setAccessToken } from '../../lib/api';
+import axios from 'axios';
+import { api, refreshSession, setAccessToken } from '../../lib/api';
 
 export interface AuthUser {
   id: string;
@@ -34,46 +35,98 @@ interface AuthState {
   setUser: (user: AuthUser) => void;
 }
 
-export const useAuth = create<AuthState>((set) => ({
-  user: null,
-  status: 'loading',
+/** Boot refresh retries so a restarting dev server or a throttled request
+ *  does not log the user out; only a definitive 401/403 means "no session".
+ *  8 attempts ≈ 31s covers a `nest --watch` restart incl. prisma generate. */
+const BOOTSTRAP_MAX_ATTEMPTS = 8;
+const BOOTSTRAP_BACKOFF_MS = [500, 1_000, 2_000, 4_000, 8_000, 8_000, 8_000];
 
-  bootstrap: async () => {
-    try {
-      const res = await api.post<{ accessToken: string }>('/auth/refresh');
-      setAccessToken(res.data.accessToken);
-      const me = await api.get<AuthUser>('/users/me');
-      set({ user: me.data, status: 'authenticated' });
-    } catch {
-      setAccessToken(null);
-      set({ user: null, status: 'anonymous' });
-    }
-  },
+function isDefinitiveAuthError(err: unknown): boolean {
+  if (!axios.isAxiosError(err)) return false;
+  const status = err.response?.status;
+  return status === 401 || status === 403;
+}
 
-  login: async (emailOrUsername, password) => {
-    const res = await api.post<{ accessToken: string; user: AuthUser }>('/auth/login', {
-      emailOrUsername,
-      password,
-    });
-    setAccessToken(res.data.accessToken);
-    set({ user: res.data.user, status: 'authenticated' });
-  },
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
 
-  register: async (input) => {
-    const res = await api.post<{ accessToken: string; user: AuthUser }>('/auth/register', input);
-    setAccessToken(res.data.accessToken);
-    set({ user: res.data.user, status: 'authenticated' });
-  },
-
-  logout: async () => {
-    try {
-      await api.post('/auth/logout');
-    } catch {
-      // Clearing the local session matters even if the call fails.
-    }
+export const useAuth = create<AuthState>((set) => {
+  /** Never downgrade a session that completed while boot retries were running. */
+  const goAnonymous = () => {
+    if (useAuth.getState().status === 'authenticated') return;
     setAccessToken(null);
     set({ user: null, status: 'anonymous' });
-  },
+  };
 
-  setUser: (user) => set({ user }),
-}));
+  return {
+    user: null,
+    status: 'loading',
+
+    bootstrap: async () => {
+      for (let attempt = 0; ; attempt += 1) {
+        const outcome = await refreshSession();
+        if (outcome === 'unauthorized') {
+          goAnonymous();
+          return;
+        }
+        if (outcome === 'ok') {
+          try {
+            const me = await api.get<AuthUser>('/users/me');
+            set({ user: me.data, status: 'authenticated' });
+            return;
+          } catch (err) {
+            if (isDefinitiveAuthError(err)) {
+              goAnonymous();
+              return;
+            }
+            // Transient /users/me failure — fall through and retry.
+          }
+        }
+        if (attempt >= BOOTSTRAP_MAX_ATTEMPTS - 1) {
+          goAnonymous();
+          return;
+        }
+        await sleep(BOOTSTRAP_BACKOFF_MS[attempt] ?? 8_000);
+      }
+    },
+
+    login: async (emailOrUsername, password) => {
+      const res = await api.post<{ accessToken: string; user: AuthUser }>('/auth/login', {
+        emailOrUsername,
+        password,
+      });
+      setAccessToken(res.data.accessToken);
+      set({ user: res.data.user, status: 'authenticated' });
+    },
+
+    register: async (input) => {
+      const res = await api.post<{ accessToken: string; user: AuthUser }>('/auth/register', input);
+      setAccessToken(res.data.accessToken);
+      set({ user: res.data.user, status: 'authenticated' });
+    },
+
+    logout: async () => {
+      try {
+        await api.post('/auth/logout');
+      } catch {
+        // Clearing the local session matters even if the call fails.
+      }
+      setAccessToken(null);
+      set({ user: null, status: 'anonymous' });
+    },
+
+    setUser: (user) => set({ user }),
+  };
+});
+
+// The API layer announces a definitively rejected refresh cookie; mirror it
+// into the store (only from the authenticated state, so a stale event can
+// never clobber a login that completed while the refresh was in flight).
+if (typeof window !== 'undefined') {
+  window.addEventListener('recipehub:session-expired', () => {
+    if (useAuth.getState().status !== 'authenticated') return;
+    setAccessToken(null);
+    useAuth.setState({ user: null, status: 'anonymous' });
+  });
+}

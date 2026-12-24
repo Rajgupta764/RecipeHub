@@ -62,6 +62,9 @@ export class AuthController {
 
   @Post('refresh')
   @HttpCode(200)
+  // Cookie-gated (not credential-gated) and hit by every tab/page load, so it
+  // gets more headroom than login/register; login stays at the class limit.
+  @Throttle({ default: { limit: 30, ttl: 60_000 } })
   @ApiOkResponse({ description: 'New access token; refresh cookie rotated' })
   @ApiUnauthorizedResponse({ description: 'Missing, expired or reused refresh token' })
   async refresh(

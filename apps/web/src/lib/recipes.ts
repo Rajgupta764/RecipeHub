@@ -173,6 +173,20 @@ export async function fetchPopularCooks(): Promise<PopularCook[]> {
   return (await api.get<PopularCook[]>('/users/popular')).data;
 }
 
+/** Home "Loved by home cooks" — real 4★+ reviews from real cooks (GET /testimonials). */
+export interface Testimonial {
+  quote: string;
+  stars?: number;
+  name: string;
+  role: string;
+  avatarUrl?: string | null;
+  recipeTitle?: string;
+}
+
+export async function fetchTestimonials(): Promise<Testimonial[]> {
+  return (await api.get<Testimonial[]>('/testimonials')).data;
+}
+
 /** DESIGN §5.6 — a cook's public recipes (profile tab). */
 export async function fetchUserRecipes(
   username: string,

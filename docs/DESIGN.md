@@ -87,16 +87,16 @@ Use these tokens **exactly**. They map 1:1 to Tailwind theme keys (see §9).
 ### 4.1 Navigation bar (all pages)
 
 ```
-┌──────────────────────────────────────────────────────────────────┐
-│ [● RecipeHub]      Discover  Search  Planner  Community   🔔 👤 │
-│  logo+wordmark     (pill nav, active = forest bg, cream text)   │
-└──────────────────────────────────────────────────────────────────┘
+┌────────────────────────────────────────────────────────────────────────┐
+│ [● RecipeHub]   Discover  Search  AI Kitchen  Kitchens  Planner  Community  🔔 👤│
+│  logo+wordmark   (pill nav, active = forest bg, cream text)            │
+└────────────────────────────────────────────────────────────────────────┘
 ```
 
 - **Surface:** `card` white, bottom border `line`, sticky top, height 64–72px.
 - **Left:** logo mark (forest circle w/ utensil/leaf glyph) + "RecipeHub" in Playfair 600.
 - **Center:** text links in DM Sans 500; active/hover = **pill** (`forest` bg, `cream` text, radius full, px-4 py-1.5).
-- **Right:** search icon (opens overlay or navigates to search), notification bell (dropdown), avatar (menu: profile, my recipes, saved, logout) — or **"Share Recipe"** forest button for logged-out state alongside Login/Join.
+- **Right:** search icon (opens overlay or navigates to search), notification bell (dropdown), avatar (menu: share a recipe, profile, my recipes, **my orders**, **kitchen dashboard**, **saved addresses**, *admin panel* for `ADMIN`, logout) — or **"Share Recipe"** forest button for logged-out state alongside Login/Join.
 - **Mobile ≤ 768px:** hamburger → slide-over drawer; logo + search + avatar remain.
 
 ### 4.2 Page shell
@@ -126,6 +126,7 @@ Build order: **Home first**, then Search → Recipe Detail → Community → Pla
 | **Trending recipes** | Section header pattern: terracotta eyebrow + Playfair h2 + "View all →" link. Grid of **RecipeCards** (4-col desktop → 2-col tablet → 1.2-col snap scroll mobile). |
 | **Popular home cooks** | Horizontal row of **CreatorCards** (avatar, name, recipe count, Follow forest-outline button). |
 | **Featured recipes** | 1 large editorial card (2/3 width) + 2 stacked smaller — big imagery, overlay caption on gradient-free scrim (solid forest 80% opacity bar at bottom). |
+| **Stats + testimonials** | "Why RecipeHub" block: stats row + up to 3 **TestimonialCard**s (real ≥4★ reviews first from `GET /testimonials`, padded with editorial quotes so the row always has 3). |
 | **Empty/loading** | Skeletons matching card geometry; no spinners on initial load. |
 
 ### 5.2 Smart Ingredient Search ("What's in My Kitchen?")
@@ -145,7 +146,7 @@ Build order: **Home first**, then Search → Recipe Detail → Community → Pla
 | Element | Spec |
 |---|---|
 | **Hero image** | Full-width (max 1200), height 420–520px, radius 18px, object-cover. Overlay top-left: visibility badge (if private), top-right: share + save (heart) icon buttons on `card` circles. |
-| **Header block** | Terracotta eyebrow (category · cuisine), Playfair h1 title, body description; **CreatorCard** inline (avatar, name, follow btn) + **RatingStars** + `(120)` count; meta row icons: ⏱ prep / cook, 🍽 servings with **serving adjuster** (− 4 + pill that scales ingredient quantities client-side). |
+| **Header block** | Terracotta eyebrow (category · cuisine), Playfair h1 title, body description; **CreatorCard** inline (avatar, name, follow btn) + **RatingStars** + `(120)` count; meta row icons: ⏱ prep / cook, 🍽 servings with **serving adjuster** (− N + pill, 1–12, that scales ingredient quantities client-side; "Reset to original (N)" when changed) + **Add to planner** button (opens modal prefilled with selected servings and the slot matching the recipe category). |
 | **Two-column (desktop 8/4)** | LEFT: **Ingredients checklist** (card: rows w/ checkbox, qty bold, name; serving-scaled) → **Instructions** (numbered steps: forest circle number, Playfair step title optional, body text, optional step image radius 12px). RIGHT sticky: save/share buttons, **nutrition placeholder card** (sage panel, "Nutrition info — coming soon" caption until P8/H3), "I Tried This" CTA card (terracotta outline), grocery "Add to list" button. |
 | **Reviews section** | Header: `Reviews (34)` + "Write a review" forest-outline. Rating summary: big Playfair avg `4.6`, stars, distribution bars. Comment composer (avatar + input). Thread: avatar, name, time muted, body, reply/like actions; one-level replies indented with sage left rule. |
 | **I Tried gallery** | Grid of attempt photos (radius 12px) with author avatar overlay + note tooltip/card. |
@@ -167,14 +168,15 @@ Build order: **Home first**, then Search → Recipe Detail → Community → Pla
 
 | Element | Spec |
 |---|---|
-| **Header** | h1 "Weekly Planner" + week navigator (‹ 14–20 Dec ›) + forest "Generate grocery list" button. |
-| **Grid** | 7-day × 3-slot table (desktop) / day accordion (mobile). Column headers: Playfair day + muted date. Slot labels: caption uppercase (BREAKFAST/LUNCH/DINNER). |
-| **Cell** | Empty: dashed `line` border, sage hover, centered "+ Add" → opens **recipe picker Modal** (search + favorites tabs). Filled: mini card (thumb 48px, recipe title body-sm, servings pill ×2), actions on hover: swap, complete ✓, remove. Completed: forest check + reduced opacity. |
-| **Grocery sidebar** | Right panel (or modal on mobile): checklist w/ progress bar (`6/14` terracotta fill), item rows (checkbox, qty bold, name, origin recipe muted), manual "+ Add item" row. Checked: muted + strikethrough. |
+| **Header** | h1 "Weekly Planner" + week navigator (‹ 14–20 Dec ›) + forest "Generate grocery list" button. No decorative images (leaf/thali removed). |
+| **Grid** | Desktop: 8-column grid — 110px meal-label column (BREAKFAST/LUNCH/DINNER tiles) + 7 day columns, 96px rows, 8px gap. Column headers: Playfair day + muted date. Mobile: stacked day cards (always expanded). |
+| **Cell** | Empty: dashed `line` border, centered "+" with "Add Recipe" label → opens **recipe picker Modal** (search + favorites tabs), pre-filtered to the slot's category (Breakfast / Lunch / Dinner) with a **"Show all recipes"** toggle. Filled: 96px mini card (36px thumb, title truncated + hover tooltip, "N serving(s)"); hover-only ⋯ menu (replace/remove/complete) + always-visible ✕; completed → forest check badge + reduced opacity. Servings are chosen in the Add-to-planner modal / picker (1–12, prefilled with the recipe's servings). |
+| **Grocery card** | Sticky right rail (340px; stacks below grid on mobile): header with `done / total` pill + progress bar + % label; scrollable body of collapsible category groups (icon + name + count); rows (checkbox, qty, name, origins in `title` tooltip "Needed for: …"), checked → muted + strikethrough; footer: `+ Add Item`, Clear list (confirm modal), Download (.txt/.csv/print). |
+| **Nutrition summary** | Sage bar (`#EEF3E2`) below planner: Flame `~{kcal} kcal`, Dumbbell `~{protein}g`, Leaf "Healthy & Balanced" — totals via `sumNutrition` over the week's planned entries. |
 | **Interaction** | **Click-to-add is the primary flow.** Drag-and-drop is an optional enhancement (P8, `@dnd-kit`) — design cells with `cursor-grab` affordance only if implemented. |
-
-> **Implemented (P6) notes:** mobile renders **stacked day cards** (always expanded) instead of a collapsible accordion; the grocery checklist **stacks below the grid on mobile** instead of opening as a modal. All other §5.5 elements (navigator, picker tabs, servings stepper, hover actions, terracotta progress bar, origins line) are built.
 | **Empty week** | Centered empty state + "Plan your first meal" CTA. |
+
+> **Implemented notes (P6 + ROUND 2 + Dec 2026):** mobile renders **stacked day cards** and the grocery checklist **stacks below the grid** (no modal). ROUND 2 redesign: 96px cells with meal-label column, origins moved to a hover tooltip, grocery card rebuilt (grouped categories, exports, clear-list), weekly nutrition summary bar added. Dec 2026 fix: the cell itself stays display-only, while servings are chosen in the slot-category-filtered picker and the recipe-detail **Add to planner** modal (1–12 stepper, "Show all recipes" toggle, recipe category pre-selects the slot); the recipe detail serving adjuster (1–12) scales ingredients and offers "Reset to original (N)".
 
 ### 5.6 User Profile
 
@@ -184,6 +186,48 @@ Build order: **Home first**, then Search → Recipe Detail → Community → Pla
 | **Tabs** | Recipes · Saved · Collections (owner) / Recipes · Attempts (visitor) — pill tabs. |
 | **Grid** | RecipeCard grid (3-col → 2 → 1). Private owner-only cards get forest "Private" badge. |
 | **Empty** | Per-tab empty states w/ icon + CTA. |
+
+### 5.7 AI Kitchen Assistant (`/ai`) ★
+
+| Element | Spec |
+|---|---|
+| **Header** | PageHeader: eyebrow "AI kitchen assistant", title "Tell us what's in your *kitchen*" (accent-green italic), description explaining the one-line input. |
+| **Input panel** | `card` rounded-card (max-w 3xl): uppercase label + 3-row textarea (`cream/60` fill, forest focus ring, maxLength 500) + **example chips** (sage-tint pills that fill the textarea) + filter row — time `<select>` (Any / ≤15 / ≤30 / ≤60), "Vegetarian only" checkbox, primary "What can I cook?" button with Sparkles icon. |
+| **Status banners** | Below the panel (max-w 3xl): `aiAssisted: false` → **sage banner** "Smart-match mode…"; `tip` → **tint banner** with terracotta ChefHat icon + tip sentence. |
+| **Results** | Count line ("N picks — ranked by match, cooking time and rating") + RecipeCard grid (1 → 2 → 3 → 4 cols, same rhythm as Search). Each card wrapped with a meta row: `NN% fit` (score × 100, muted) + **Add to planner** outline button; missing ingredients listed under the card (muted xs). Card `totalMin` overridden with the blended time, `match` from the response. |
+| **Loading / empty / error** | 4× RecipeCardSkeleton while pending; EmptyState "Nothing matches that pantry yet" (chef hat) on `[]`; EmptyState "Couldn't reach the kitchen" + Retry on request failure. |
+| **Add-to-planner modal** | Modal (reuse): "Plan *title*" — 7 day pills (`formatDay`, today marked) + 3 slot pills (Breakfast/Lunch/Dinner; default = slot matching the recipe category) + 1–12 servings stepper prefilled with the recipe's servings; footer ghost Cancel + primary "Add to plan" → ensures week plan (`GET` auto-creates) then `PUT` entry with chosen servings; success toast echoes slot + day. Logged-out click → `/login`. |
+| **Entry points** | Home hero secondary link (Sparkles + "Cook with what you have"), Search page sage banner card, NavBar "AI Kitchen" pill (desktop + mobile drawer). |
+
+### 5.8 Cloud Kitchen Marketplace (`/kitchens`, `/kitchens/:slug`, `/orders`, `/orders/:id`, `/kitchen`, `/addresses`, `/admin`) ★
+
+| Element | Spec |
+|---|---|
+| **Kitchens browse (`/kitchens`)** | PageHeader (eyebrow "Cloud kitchens", title "Food from our *cloud kitchens*") + intro card "Run a home kitchen?" (tint icon circle, copy, **Open your kitchen** button → `/kitchen`) + card grid (1 → 2 → 3 cols): image `h-44` on `bg-sage` with hover zoom, top-left `bg-card` pill "Open now" (`text-veg`) / "Closed" (`text-terracotta`), Playfair name, uppercase `area · by @owner`, tagline, footer `N dishes · from ₹X` + accent "See menu →". |
+| **Kitchen detail (`/kitchens/:slug`)** | Back link "All kitchens" → banner card (image column + Playfair name + open pill + `area · by name (@username)` + tagline + dish count/starting price) → closed-kitchen notice (`terracotta/10` on `terracotta/30`) → 2-col `[1fr_340px]`: **category-grouped menu sections** (Playfair category heading + item count; dish rows with 80px thumb on `bg-sage`, veg/non-veg dot marker, name, 2-line description, `₹price · N min`, "Add" outline button ↔ `− qty +` rounded-full stepper capped at 20) and **sticky cart card** (line items `name × qty` + line total, Subtotal / Delivery / bold Total, accent "Proceed to checkout · Cash on delivery", guest sign-in hint). Empty menu message when all dishes are sold out; closed kitchen disables Add + checkout. |
+| **Checkout modal** | `Modal` ("Checkout") from `CheckoutModal.tsx`: order summary on `tint`, Delivery address section with saved-address radio cards (label, Default pill, recipient + phone, one-line address; default preselected) + "Use a new address" radio revealing `AddressFields` and "Save this address" checkbox, "Manage addresses" link, optional kitchen note, COD hint; footer Cancel + "Place order · ₹X COD". Inline terracotta error banner; upload/save pending states. |
+| **Address fields & book (`/addresses`)** | `AddressFields`: 2-col grid — full name, mobile, PIN (digits-only capped), flat/building, street/area, landmark, city, state — inputs `rounded-xl border border-forest/10 bg-card`, labels uppercase muted. `AddressesPage`: PageHeader ("Saved *delivery addresses*") + max-w-4xl 2-col cards (label, Default pill, recipient, lines, landmark, city/state/PIN, phone, edit/delete icon buttons, "Set as default" link); `AddressFormModal` adds label datalist (Home/Work/Other) + default checkbox; EmptyState "No saved addresses yet". |
+| **StatusPill** | Order-status badge: `rounded-full px-3 py-1 text-xs font-semibold`; active statuses on `tint` with forest text, delivered on `veg`-tinted, cancelled on `terracotta`-tinted; plus dot indicator. Used in orders list, tracking, dashboard, admin. |
+| **My orders (`/orders`)** | PageHeader (eyebrow "My orders") + max-w-4xl stack of order cards: kitchen name (Playfair), `area · placed {relative time}`, StatusPill right, one-line item summary, bold total + accent "Track order →". Polls 15 s. |
+| **Order tracking (`/orders/:id`)** | PageHeader (eyebrow "Order tracking" / "Order management" for owner/admin) + 2-col `[1fr_320px]`: **status card** — StatusPill, "Live · refreshes every 10s" spinner hint (active orders only), 6-node horizontal **stepper** (`Placed → Accepted → Preparing → Ready → Out for delivery → Delivered`; reached = filled `forest-deep` circle + `bg-forest-deep` connector, current node gets `ring-4 ring-forest-deep/15`, each reached node shows its event time; `CANCELLED` replaces it with a `terracotta/10` banner including cancel time), role-aware action buttons (`next` status = primary, cancel/reject = outline); **items card** — lines + Subtotal / Delivery / "Total (cash on delivery)"; **aside** — Delivery details: kitchen link, structured address (recipient, phone, lines, landmark, city/state/PIN), note, ordered-by, **Status timeline** (vertical olive line with dots + status + timestamp). Back link: admin → `/admin`, owner → `/kitchen`, customer → `/orders`. |
+| **Owner dashboard (`/kitchen`)** | PageHeader (eyebrow "Owner dashboard", title "Your kitchen, *live*") → "My kitchens" header + **Open another kitchen** outline button → "My kitchens" cards (name, `area · N dishes`, moderation status pill (Open/Closed when approved, else `Pending review` / `Rejected`), **Close/Open kitchen** `Power` toggle only when approved, **Edit profile** (or **Update & resubmit** after rejection), **Manage menu** expander opening `DishManager`, "View menu →" only when approved; pending helper card and rejected banner with admin review note) → "Incoming orders" (header + "Refreshes every 10 seconds"): order cards with customer + `@username`, kitchen · placed time, StatusPill, items, `bg-tint` structured delivery block (recipient/phone, lines, landmark, city/PIN, Note), `total · COD`, next-status buttons, "Open order →". Empty orders card; non-owner EmptyState "Open your cloud kitchen" with **Open a kitchen** action (opens `OpenKitchenModal`). |
+| **Open kitchen modal (`OpenKitchenModal`)** | Self-service onboarding/edit dialog: intro copy ("starts pending admin review — add dishes and submit it for approval"), name, area, tagline, cover preview + URL input + "Upload cover" label (JPEG/PNG/WebP ≤5 MB) + Remove photo; footer Cancel + "Submit kitchen" ("Save changes" in edit mode); inline terracotta error banner, upload/save pending states. Success toast for create ("… submitted for review — add dishes while you wait") or save; invalidates `['my-kitchens']`, `['kitchens']`, `['kitchen']`, `['admin-kitchens']`, `['admin-stats']`. |
+| **Dish manager (`DishManager` / `DishFormModal`)** | Inline card used by `/kitchen` and `/admin`: header "Menu · N dishes" + "Add dish" button; rows with 56px thumb, veg dot, name, category pill, Sold out pill when unavailable, price + prep time, one-line description; "Mark sold out"/"Make available" outline toggle + edit/delete icon buttons. Modal form: name, category datalist, price ₹ (converted to paise), description, prep time, veg/available checkboxes, photo preview + URL input + "Upload image" label (JPEG/PNG/WebP ≤5 MB) + Remove photo. Modal `max-w-lg`, scrolls within `85vh`. |
+| **Admin panel (`/admin`)** | Non-admin → `ShieldCheck` EmptyState "Admins only"; PageHeader (eyebrow "Admin panel", title "Marketplace *operations*") → 6 summary cards (Users incl. banned count, Kitchens incl. awaiting review, Open now, Orders, Active orders, Delivered revenue) → **Kitchens** list (status badge `Pending review`/`Approved`/`Rejected`, moderation review note, **Approve** / **Reject** actions with optional note prompt, open/close toggle for approved only, **Manage menu** expander opening `DishManager`, "View menu →" when approved) → **Users** section (search by name/username/email, role/banned badges, join date, kitchen/order counts, **Make admin** / **Remove admin** and **Ban user** / **Unban** actions with reason/confirm prompt; self row disabled) → **All orders** with status filter pills (`All` + 7 statuses with counts; active = forest-deep pill), order cards with customer, kitchen, placed time, StatusPill, items, structured delivery block, total · COD, next-status buttons (`Cancel order` etc.), "Open order →"; stats 30 s + orders 10 s polling. |
+| **States** | Skeletons matching each layout; EmptyStates: no kitchens, kitchen not found, no orders (→ Browse kitchens), order not found, no orders yet (owner/admin), non-owner dashboard ("Open your cloud kitchen" → modal), no saved addresses, no matching users, admins only; pending/rejected owner helper banners with review note; error + Retry on every query. |
+| **Entry points** | NavBar "Kitchens" pill (desktop + mobile drawer); home "Cloud kitchens" section on `bg-tint` (up to 3 kitchen cards + "Browse all kitchens"); `/kitchens` intro card "Run a home kitchen?"; account menu "My orders", "Kitchen dashboard", "Saved addresses", and "Admin panel" (ADMIN only); post-checkout redirect to `/orders/:id`. |
+
+---
+
+### 5.9 Dish reviews, owner replies & moderation (M11)
+
+| Element | Spec |
+|---|---|
+| **Kitchen detail reviews (`/kitchens/:slug`)** | Dish rows show verified star average/count when visible reviews exist. A recent-reviews section lists visible reviews newest-first with reviewer name, stars, comment, dish name, optional kitchen-owner reply (with reply timestamp) and a report action (`ReportModal` targeting `DISH_REVIEW`). |
+| **Owner replies** | When the signed-in user owns the kitchen, each visible review exposes an inline "Reply" / "Edit reply" control (textarea max 500 chars, Save/Cancel). Submits `PATCH /reviews/:reviewId/reply`; success toast and query invalidation. Hidden reviews show no reply control. |
+| **Order reviews (`/orders/:id`)** | For the customer's `DELIVERED` order, each item without a review shows an inline review form (1–5 star selector, optional comment ≤ 500 chars, Submit). Existing reviews render with stars, comment, owner reply and a `Hidden by moderation` status when not public. Successful creation toasts and refreshes the order. |
+| **Owner flagged dishes (`DishManager`)** | Dish rows with `flaggedForReview` render a "Needs attention" warning badge and the stored `flagReason` so owners can address quality/report issues. |
+| **Admin moderation (`/admin`)** | Reports section with status/target filter and triage actions (`Reviewed`, `Resolved`, `Dismissed`) showing target summary/status and optional note. Dish reviews section lists visible/hidden reviews with hide/restore action and moderation note; flagged dishes surface alongside with their reason. Stats/order polling remains unchanged. |
 
 ---
 
@@ -209,6 +253,13 @@ All components shared, Storybook-style documented in code (JSDoc), built in `app
 | 14 | **Tabs / PillNav** | row of pill buttons; active forest/cream | underline variant optional for profile |
 | 15 | **Badge** | caption uppercase pill | `match` terracotta · `private` forest · `veg` green · `new` sage |
 | 16 | **Toast** | bottom-right stack: `ink` bg, cream text, radius 12px, auto-dismiss 3s | success / error / info |
+| 17 | **StatusPill** | order-status badge (`rounded-full`, xs semibold, dot + label) — `features/orders/StatusPill.tsx` | placed/accepted/preparing/ready/out-for-delivery/delivered/cancelled tones |
+| 18 | **OrderAddress** | `bg-tint` delivery snapshot block (recipient + phone, address lines, landmark, city/state/PIN, optional note) — `features/orders/OrderAddress.tsx` | used on owner dashboard and admin order cards |
+| 19 | **AddressFields** | structured 2-col address input grid (name, phone, PIN, flat, street, landmark, city, state) with digits-only masking — `features/addresses/AddressFields.tsx` | shared by checkout new-address form and address book modal |
+| 20 | **CheckoutModal** | COD checkout dialog with saved-address radio cards, new-address reveal, save checkbox, kitchen note — `features/kitchens/CheckoutModal.tsx` | loading addresses / empty saved list / inline error / placing |
+| 21 | **DishManager + DishFormModal** | inline menu table with availability toggle + modal add/edit form (photo upload/URL, ₹ ↔ paise, category datalist) — `features/kitchen/` | owner + admin; uploading / saving / delete-confirm states |
+| 22 | **AdminDashboardPage** | `/admin` panel: 6 stat cards, kitchen moderation + menu manager, searchable users with role/ban controls, filterable all-orders list — `features/admin/AdminDashboardPage.tsx` | non-admin "Admins only" state; review/role/ban prompts + toasts; 10 s order polling |
+| 23 | **OpenKitchenModal** | self-service kitchen onboarding/edit dialog (name, area, tagline, cover upload/URL preview) — `features/kitchen/OpenKitchenModal.tsx` | uploading / saving / inline error states; creates pending kitchen or saves profile/resubmission |
 
 **Iconography:** single stroke set (Lucide or Phosphor), 20px default, stroke 1.5–1.75, color = ink or muted; active like/save = terracotta fill. No mixed icon libraries, no emoji as UI icons (emoji only in empty-state copy if at all).
 
@@ -240,6 +291,8 @@ All components shared, Storybook-style documented in code (JSDoc), built in `app
 | 5 | Community feed | P5 | ✅ Following/Discover + popular cooks rail |
 | 6 | Meal Planner + grocery | P6 | ✅ 7×3 grid, picker modal, grocery sidebar |
 | 7 | Profile | P2 (shell) → P5 (tabs filled) | ✅ recipes/saved/attempts tabs |
+| 8 | Cloud Kitchen Marketplace (`/kitchens`, `/kitchens/:slug`, `/orders`, `/orders/:id`, `/kitchen`, `/addresses`, `/admin`) | P9 (leader feedback) | ✅ browse → category-grouped menu → saved-address COD checkout → live tracking stepper + timeline → self-service kitchen onboarding with approval status/resubmission + owner dashboard + menu manager → admin panel with stats, kitchen moderation, user role/ban management and orders |
+| 9 | AI Kitchen Assistant (`/ai`) | P7 AI push | ✅ one-line pantry input + results grid |
 
 Rule: **set up tokens + fonts + Button/Card primitives in Phase 1** before any page work (see ROADMAP P1).
 

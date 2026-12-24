@@ -10,6 +10,9 @@ export interface User {
   avatarUrl: string | null;
   interests: string[];
   role: Role;
+  isBanned: boolean;
+  banReason: string | null;
+  bannedAt: Date | null;
   createdAt: Date;
   updatedAt: Date;
 }

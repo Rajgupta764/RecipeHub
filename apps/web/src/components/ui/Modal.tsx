@@ -13,6 +13,14 @@ interface ModalProps {
 export function Modal({ open, title, onClose, children, footer }: ModalProps) {
   const panelRef = useRef<HTMLDivElement>(null);
 
+  // Keep the latest onClose without re-running the focus-trap effect: consumers
+  // pass inline arrows, and re-subscribing on every render stole focus from
+  // textareas after each keystroke (review modal "not working").
+  const onCloseRef = useRef(onClose);
+  useEffect(() => {
+    onCloseRef.current = onClose;
+  });
+
   useEffect(() => {
     if (!open) return;
     const previouslyFocused = document.activeElement as HTMLElement | null;
@@ -20,7 +28,7 @@ export function Modal({ open, title, onClose, children, footer }: ModalProps) {
 
     function onKey(event: KeyboardEvent) {
       if (event.key === 'Escape') {
-        onClose();
+        onCloseRef.current();
         return;
       }
       if (event.key !== 'Tab' || !panelRef.current) return;
@@ -46,7 +54,7 @@ export function Modal({ open, title, onClose, children, footer }: ModalProps) {
       document.body.style.overflow = '';
       previouslyFocused?.focus();
     };
-  }, [open, onClose]);
+  }, [open]);
 
   if (!open) return null;
 

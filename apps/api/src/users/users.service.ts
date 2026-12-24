@@ -160,7 +160,6 @@ export class UsersService {
         recipesCount: recipesByUser.get(u.id) ?? 0,
         followersCount: followersByUser.get(u.id) ?? 0,
       }))
-      .filter((u) => u.recipesCount > 0 || u.followersCount > 0)
       .sort((a, b) => b.followersCount - a.followersCount || b.recipesCount - a.recipesCount)
       .slice(0, 6);
     if (!viewer) return top;

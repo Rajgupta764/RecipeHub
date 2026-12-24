@@ -42,7 +42,7 @@ export class CredentialsService {
   async verify(emailOrUsername: string, password: string): Promise<User | null> {
     const found = await this.users.findCredentials(emailOrUsername);
     const valid = await this.passwordHasher.verify(password, found?.passwordHash);
-    if (!valid || !found) return null;
+    if (!valid || !found || found.user.isBanned) return null;
     if (this.passwordHasher.needsRehash(found.passwordHash)) {
       await this.users.updatePasswordHash(
         found.user.id,

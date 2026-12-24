@@ -9,6 +9,7 @@
     "lint": "pnpm -r --filter \"./apps/*\" run lint",
     "typecheck": "pnpm -r --filter \"./apps/*\" run typecheck",
     "test": "pnpm -r --filter \"./apps/*\" run test",
+    "seed": "pnpm --filter api prisma:seed",
     "format": "prettier --write .",
     "format:check": "prettier --check ."
   },

@@ -1,8 +1,24 @@
 import { api } from './api';
+import { formatIngredientLine } from './quantity';
 
 export type MealSlot = 'BREAKFAST' | 'LUNCH' | 'DINNER';
 
 export const MEAL_SLOTS: MealSlot[] = ['BREAKFAST', 'LUNCH', 'DINNER'];
+
+/** Each planner slot draws from one recipe category in the Add Recipe picker. */
+export const SLOT_CATEGORY: Record<MealSlot, { label: string; slug: string }> = {
+  BREAKFAST: { label: 'Breakfast', slug: 'breakfast' },
+  LUNCH: { label: 'Lunch', slug: 'lunch' },
+  DINNER: { label: 'Dinner', slug: 'dinner' },
+};
+
+/** Picks the matching slot for a recipe's category, defaulting to dinner. */
+export function slotForCategory(categorySlug?: string | null): MealSlot {
+  const slug = (categorySlug ?? '').trim().toLowerCase();
+  if (slug === 'breakfast') return 'BREAKFAST';
+  if (slug === 'lunch') return 'LUNCH';
+  return 'DINNER';
+}
 
 export interface PlanEntry {
   id: string;
@@ -18,6 +34,9 @@ export interface PlanEntry {
     coverImageUrl: string | null;
     servings: number;
     isVeg: boolean;
+    kcalPerServing: number;
+    proteinPerServing: number;
+    category: { name: string; slug: string };
   };
 }
 
@@ -48,6 +67,7 @@ export interface GroceryItem {
   source: 'GENERATED' | 'MANUAL';
   checked: boolean;
   position: number;
+  category: string | null;
   origins: GroceryOrigin[];
 }
 
@@ -165,4 +185,139 @@ export function formatWeekRange(weekStart: string): string {
   const endMonth = end.toLocaleDateString('en-GB', { month: 'short', timeZone: 'UTC' });
   if (startMonth === endMonth) return `${start.getUTCDate()}–${end.getUTCDate()} ${endMonth}`;
   return `${start.getUTCDate()} ${startMonth} – ${end.getUTCDate()} ${endMonth}`;
+}
+
+/** "14 – 20 Dec, 2026" — week switcher label (spaces + year). */
+export function formatWeekRangeFull(weekStart: string): string {
+  const start = parseDay(weekStart);
+  const end = parseDay(addDays(weekStart, 6));
+  const month = end.toLocaleDateString('en-GB', { month: 'short', timeZone: 'UTC' });
+  const startMonth = start.toLocaleDateString('en-GB', { month: 'short', timeZone: 'UTC' });
+  const year = end.getUTCFullYear();
+  if (startMonth === month) {
+    return `${start.getUTCDate()} – ${end.getUTCDate()} ${month}, ${year}`;
+  }
+  return `${start.getUTCDate()} ${startMonth} – ${end.getUTCDate()} ${month}, ${year}`;
+}
+
+/** "Mon" — short weekday name for a day header. */
+export function dayName(dateStr: string): string {
+  return parseDay(dateStr).toLocaleDateString('en-GB', { weekday: 'short', timeZone: 'UTC' });
+}
+
+/** "14" — day-of-month number for a day header. */
+export function dayNumber(dateStr: string): number {
+  return parseDay(dateStr).getUTCDate();
+}
+
+/** "Today · Thu 17" — the Today pill label computed from the real date. */
+export function todayPillLabel(): string {
+  const now = new Date();
+  const utc = new Date(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()));
+  const weekday = utc.toLocaleDateString('en-GB', { weekday: 'short', timeZone: 'UTC' });
+  return `Today · ${weekday} ${utc.getUTCDate()}`;
+}
+
+// ------------------------------------------------------------- nutrition
+/** D15 — weekly totals from planned recipes (kcal/protein × servings). */
+export function sumNutrition(entries: PlanEntry[]): { kcal: number; protein: number } {
+  return entries.reduce(
+    (acc, entry) => ({
+      kcal: acc.kcal + entry.recipe.kcalPerServing * entry.servings,
+      protein: acc.protein + entry.recipe.proteinPerServing * entry.servings,
+    }),
+    { kcal: 0, protein: 0 },
+  );
+}
+
+// ------------------------------------------------------------- grocery UI
+/** E17 — display unit labels (piece → pcs, etc.). */
+const UNIT_LABELS: Record<string, string> = {
+  piece: 'pcs',
+  pieces: 'pcs',
+  pc: 'pcs',
+  g: 'g',
+  kg: 'kg',
+  ml: 'ml',
+  l: 'l',
+  tsp: 'tsp',
+  tbsp: 'tbsp',
+  cup: 'cup',
+  cups: 'cup',
+  bunch: 'bunch',
+};
+
+export function unitLabel(unit: string | null): string {
+  if (!unit) return '';
+  return UNIT_LABELS[unit.trim().toLowerCase()] ?? unit;
+}
+
+/** E17 — "Tomato – 4" / "Milk – 1 l" (name first, en dash, formatted amount). */
+export function formatGroceryItem(item: GroceryItem): string {
+  if (item.quantity === null) {
+    const unit = unitLabel(item.unit);
+    return unit ? `${item.name} – ${unit}` : item.name;
+  }
+  const { amount, name } = formatIngredientLine({
+    name: item.name,
+    quantity: item.quantity,
+    unit: item.unit ?? '',
+  });
+  return `${name} – ${amount}`;
+}
+
+/** E16 — collapse ingredient categories into the reference grocery groups. */
+export const GROCERY_GROUPS = [
+  'Vegetables',
+  'Fruits',
+  'Grains',
+  'Dairy',
+  'Pulses',
+  'Spices',
+  'Pantry',
+  'Others',
+] as const;
+
+export type GroceryGroup = (typeof GROCERY_GROUPS)[number];
+
+export function groceryGroup(category: string | null): GroceryGroup {
+  switch ((category ?? '').toLowerCase()) {
+    case 'vegetable':
+      return 'Vegetables';
+    case 'fruit':
+      return 'Fruits';
+    case 'grain':
+      return 'Grains';
+    case 'dairy':
+      return 'Dairy';
+    case 'pulse':
+      return 'Pulses';
+    case 'spice':
+      return 'Spices';
+    case 'baking':
+    case 'condiment':
+    case 'oil':
+    case 'sweetener':
+    case 'liquid':
+    case 'nut':
+    case 'seed':
+      return 'Pantry';
+    default:
+      return 'Others';
+  }
+}
+
+/** Group items, A–Z within each group, in the reference group order. */
+export function groupGroceryItems(items: GroceryItem[]): { group: GroceryGroup; items: GroceryItem[] }[] {
+  const buckets = new Map<GroceryGroup, GroceryItem[]>();
+  for (const item of items) {
+    const group = groceryGroup(item.category);
+    const list = buckets.get(group) ?? [];
+    list.push(item);
+    buckets.set(group, list);
+  }
+  return GROCERY_GROUPS.filter((group) => buckets.has(group)).map((group) => ({
+    group,
+    items: (buckets.get(group) ?? []).sort((a, b) => a.name.localeCompare(b.name)),
+  }));
 }

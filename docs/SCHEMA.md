@@ -64,9 +64,12 @@ erDiagram
 enum Role        { USER  ADMIN }
 enum Visibility  { PUBLIC  PRIVATE }
 enum MealSlot    { BREAKFAST  LUNCH  DINNER }
-enum ReportTarget { RECIPE  COMMENT }
+enum ReportTarget { RECIPE  COMMENT  DISH_REVIEW }
 enum ReportStatus  { PENDING  REVIEWED  RESOLVED  DISMISSED }
+enum DishReviewStatus { VISIBLE  HIDDEN }
 enum GroceryItemSource { GENERATED  MANUAL }
+enum KitchenStatus     { PENDING  APPROVED  REJECTED }
+enum OrderStatus       { PLACED  ACCEPTED  PREPARING  READY  OUT_FOR_DELIVERY  DELIVERED  CANCELLED }
 ```
 
 ---
@@ -86,10 +89,14 @@ enum GroceryItemSource { GENERATED  MANUAL }
 | avatarUrl | varchar(500) | NULL | Cloudinary |
 | interests | text[] | NULL, default '{}' | cooking tags e.g. `{indian,dessert}` |
 | role | Role | NOT NULL, default USER | |
+| isBanned | boolean | NOT NULL, default false | banned users cannot log in, use access tokens or refresh |
+| banReason | varchar(300) | NULL | optional admin note shown on the admin user card |
+| bannedAt | timestamptz | NULL | set when banned, cleared on unban |
 | createdAt / updatedAt | timestamptz | NOT NULL | |
 
 **Indexes:** `UNIQUE(username)`, `UNIQUE(email)`  
-**Relations:** authors recipes, comments, ratings, likes, favorites, follows, attempts, meal plans, grocery lists, reports, refresh tokens.
+**Relations:** authors recipes, comments, ratings, likes, favorites, follows, attempts, meal plans, grocery lists, reports, refresh tokens.  
+**Ban behaviour:** `UsersRepository.findById` returns `null` for banned users (JWT auth fails 401), `CredentialsService.verify` rejects banned login, and banning revokes all `refresh_tokens` for the user (`revoked = true`). Admin role/ban guardrails: no self role change/self ban, and cannot demote/ban the final other admin.
 
 ---
 
@@ -149,6 +156,8 @@ Seed: `indian, chinese, italian, mexican, continental, south-indian, north-india
 | prepTimeMin | int | NOT NULL, 0–1440 | check ≥ 0 |
 | cookTimeMin | int | NOT NULL, 0–1440 | check ≥ 0 |
 | servings | int | NOT NULL, 1–50 | base servings for scaling |
+| kcalPerServing | int | NOT NULL, default 0 | author-entered kcal per serving — feeds planner nutrition summary |
+| proteinPerServing | int | NOT NULL, default 0 | author-entered grams per serving — feeds planner nutrition summary |
 | categoryId | uuid | FK → categories.id, RESTRICT | |
 | cuisineId | uuid | FK → cuisines.id, RESTRICT | |
 | visibility | Visibility | NOT NULL, default PUBLIC | |
@@ -386,6 +395,10 @@ weighted = (v/(v+m)) * R + (m/(v+m)) * C
 
 **Index:** `(groceryListId, position)`
 
+**Origins:** not stored — computed at read time from the meal plan; each item knows which planned recipes need it (UI shows them in a hover tooltip "Needed for: …").
+
+**Category grouping:** also not a column — the UI groups items by the linked ingredient's `category` (fallback: Pantry) into collapsible sections.
+
 **Unit merge map (application-level, not DB):**
 
 | Family | Units | Factor to base |
@@ -406,7 +419,7 @@ Same ingredient + same family → sum in base unit → display friendly (≥ 100
 |---|---|---|---|
 | id | uuid | PK | |
 | reporterId | uuid | FK → users CASCADE | |
-| targetType | ReportTarget | NOT NULL | RECIPE / COMMENT |
+| targetType | ReportTarget | NOT NULL | RECIPE / COMMENT / DISH_REVIEW |
 | targetId | uuid | NOT NULL | polymorphic (FK enforced in app layer) |
 | reason | varchar(500) | NOT NULL | |
 | status | ReportStatus | NOT NULL, default PENDING | |
@@ -414,6 +427,148 @@ Same ingredient + same family → sum in base unit → display friendly (≥ 100
 
 **UNIQUE(reporterId, targetType, targetId)** — one report per user per target.  
 **Index:** `(status, createdAt)` for admin queue.
+
+---
+
+### 4.21 `kitchens` *(Phase 9 — leader feedback)*
+
+| Column | Type | Constraints | Notes |
+|---|---|---|---|
+| id | uuid | PK | |
+| ownerId | uuid | FK → users CASCADE | the cook who runs the kitchen |
+| name | varchar(80) | NOT NULL | |
+| slug | varchar(80) | NOT NULL, UNIQUE | URL key (`/kitchens/:slug`) |
+| area | varchar(60) | NOT NULL | locality shown on cards |
+| tagline | varchar(200) | NULL | |
+| imageUrl | varchar(500) | NULL | `/uploads/...` or remote |
+| status | KitchenStatus | NOT NULL, default APPROVED | PENDING / APPROVED / REJECTED — public visibility and ordering require APPROVED; existing/seeded rows default APPROVED |
+| reviewNote | varchar(300) | NULL | optional admin note on approval/rejection |
+| reviewedAt | timestamptz | NULL | timestamp of last admin review (cleared when owner resubmits) |
+| isOpen | boolean | NOT NULL, default true | closed kitchens are browsable but not orderable; new kitchens are created closed |
+| createdAt / updatedAt | timestamptz | NOT NULL | |
+
+**Indexes:** `(isOpen)`, `(status)`.
+
+> **Moderation & onboarding (FR-9.13–FR-9.14):** any signed-in user can create a kitchen through `POST /kitchens`; `slug` is derived from `name` and made unique with a numeric (`-2…-50`) or random suffix. New kitchens start with `status = PENDING`, `isOpen = false` and `ownerId = caller`; no role upgrade is required. Owners can edit their kitchen/menu while pending, and editing a `REJECTED` kitchen resets it to `PENDING`, clears `reviewNote`/`reviewedAt`, and keeps it closed. Admins review via `PATCH /admin/kitchens/:id/review` (`APPROVED`/`REJECTED`, optional note); rejection closes the kitchen, approval does not auto-open it. The public list filters `status = APPROVED`; orders and owner open attempts are rejected for non-approved kitchens.
+
+### 4.22 `dishes`
+
+| Column | Type | Constraints | Notes |
+|---|---|---|---|
+| id | uuid | PK | |
+| kitchenId | uuid | FK → kitchens CASCADE | |
+| name | varchar(80) | NOT NULL | |
+| description | varchar(300) | NULL | |
+| category | varchar(40) | NOT NULL, default `Main Course` | menu section on the public kitchen page (e.g. Starters, Rice & Biryani, Desserts) |
+| priceCents | integer | NOT NULL | paise (₹1 = 100) — never floats |
+| prepTimeMin | integer | NOT NULL, default 20 | |
+| isVeg | boolean | NOT NULL, default true | veg/non-veg marker |
+| available | boolean | NOT NULL, default true | hidden from the public menu when false |
+| imageUrl | varchar(500) | NULL | |
+| flaggedForReview | boolean | NOT NULL, default false | auto-flag when recent visible ratings are poor or pending review reports spike |
+| flagReason | varchar(300) | NULL | human-readable reason for the current flag |
+| flaggedAt | timestamptz | NULL | when current flag was raised (preserved while still flagged) |
+| createdAt / updatedAt | timestamptz | NOT NULL | |
+
+**Indexes:** `(kitchenId, available)`, `(flaggedForReview)`.
+
+### 4.23 `orders`
+
+| Column | Type | Constraints | Notes |
+|---|---|---|---|
+| id | uuid | PK | |
+| userId | uuid | FK → users CASCADE | customer |
+| kitchenId | uuid | FK → kitchens CASCADE | |
+| status | OrderStatus | NOT NULL, default PLACED | lifecycle below; guarded transitions in app |
+| address | varchar(300) | NOT NULL | one-line delivery address snapshot derived from the structured fields below |
+| recipientName | varchar(80) | NULL | recipient name snapshot (new orders always populate; nullable for pre-upgrade rows) |
+| phone | varchar(15) | NULL | 10-digit Indian mobile snapshot |
+| pincode | varchar(10) | NULL | 6-digit PIN snapshot |
+| line1 | varchar(150) | NULL | flat / house / building |
+| line2 | varchar(200) | NULL | street / area |
+| landmark | varchar(100) | NULL | optional landmark |
+| city | varchar(80) | NULL | |
+| state | varchar(80) | NULL | |
+| note | varchar(300) | NULL | optional note for the kitchen |
+| subtotalCents | integer | NOT NULL | Σ item price × qty at placement |
+| deliveryFeeCents | integer | NOT NULL, default 0 | flat 2500 (₹25) when items exist |
+| totalCents | integer | NOT NULL | subtotal + delivery |
+| placedAt | timestamptz | NOT NULL, default now() | |
+| updatedAt | timestamptz | NOT NULL | |
+
+**Indexes:** `(userId, placedAt)` — customer's orders; `(kitchenId, status)` — owner's queue.
+
+### 4.24 `order_items`
+
+| Column | Type | Constraints | Notes |
+|---|---|---|---|
+| id | uuid | PK | |
+| orderId | uuid | FK → orders CASCADE | |
+| dishId | uuid | FK → dishes SET NULL | nullable so dish deletions never break order history |
+| name | varchar(80) | NOT NULL | snapshot of dish name at placement |
+| priceCents | integer | NOT NULL | snapshot of unit price at placement |
+| quantity | integer | NOT NULL | 1–20 (DTO) |
+
+**Index:** `(orderId)`.
+
+### 4.25 `order_status_events`
+
+| Column | Type | Constraints | Notes |
+|---|---|---|---|
+| id | uuid | PK | |
+| orderId | uuid | FK → orders CASCADE | |
+| status | OrderStatus | NOT NULL | status reached at `createdAt` |
+| createdAt | timestamptz | NOT NULL, default now() | timestamp shown on the tracking stepper + timeline |
+
+**Index:** `(orderId, createdAt)`.
+
+### 4.26 `addresses` (saved address book)
+
+| Column | Type | Constraints | Notes |
+|---|---|---|---|
+| id | uuid | PK | |
+| userId | uuid | FK → users CASCADE | owner of the saved address |
+| label | varchar(30) | NOT NULL, default `Home` | Home / Work / Other |
+| fullName | varchar(80) | NOT NULL | recipient name |
+| phone | varchar(15) | NOT NULL | `/^[6-9][0-9]{9}$/` |
+| pincode | varchar(10) | NOT NULL | `/^[1-9][0-9]{5}$/` |
+| line1 / line2 | varchar(150) / varchar(200) | NOT NULL | flat/building + street/area |
+| landmark | varchar(100) | NULL | optional |
+| city / state | varchar(80) | NOT NULL | |
+| isDefault | boolean | NOT NULL, default false | first address auto-default; setting one default unsets others; deleting default promotes newest |
+| createdAt / updatedAt | timestamptz | NOT NULL | |
+
+**Index:** `(userId)`. Max 10 per user enforced in app (`MAX_SAVED_ADDRESSES`).
+
+> **Pricing & snapshots:** totals are always computed server-side from live dish rows; `order_items` keep the purchased name/price and `orders` keep the structured address snapshot so later menu or address-book edits never change past orders. Duplicate dish lines are merged and an order is capped at 20 lines.
+>
+> **Order lifecycle (FR-9.7):** `PLACED → ACCEPTED → PREPARING → READY → OUT_FOR_DELIVERY → DELIVERED`; `CANCELLED` reachable from `PLACED`/`ACCEPTED` (owner or `ADMIN`) and from `PLACED` only (customer). Transitions are applied with `updateMany({ where: { id, status: from } })` and an appended `OrderStatusEvent` inside a transaction in `apps/api/src/orders/`, so a stale or concurrent transition fails with 400 instead of overwriting.
+>
+> **Applied migrations:** `20261219073000_cloud_kitchen` (enum + 4 tables + 6 indexes/FKs), `20261221000000_marketplace_addresses_admin` (dish category, structured order address columns, `addresses`, `order_status_events`, backfilled history for existing orders), `20261221010000_admin_moderation` (`KitchenStatus` enum, kitchen `status`/`review_note`/`reviewed_at` + status index, user `is_banned`/`ban_reason`/`banned_at`), `20261222090000_dish_reviews_moderation` (`DishReviewStatus` enum, `ReportTarget.DISH_REVIEW`, `dish_reviews`, dish flag columns/index) and `20261222091000_dish_review_replies` (owner reply columns) — all deployed to the populated demo DB via `prisma migrate deploy` with no reset; existing users/recipes/kitchens intact (existing kitchens default to `APPROVED`, users not banned, dishes unflagged). Seed adds 2 kitchens, 11 dishes, 1 sample order with structured address + 3 status events.
+
+### 4.27 `dish_reviews`
+
+| Column | Type | Constraints | Notes |
+|---|---|---|---|
+| id | uuid | PK | |
+| orderId | uuid | FK → orders CASCADE | verified purchase order |
+| dishId | uuid | FK → dishes CASCADE | reviewed dish |
+| kitchenId | uuid | FK → kitchens CASCADE | denormalized for owner queries |
+| userId | uuid | FK → users CASCADE | customer who placed the order |
+| stars | integer | NOT NULL, CHECK 1–5 | integer stars |
+| comment | varchar(500) | NULL | optional review text |
+| ownerReply | varchar(500) | NULL | kitchen owner's public reply (applied via 091000 migration) |
+| ownerRepliedAt | timestamptz | NULL | reply timestamp |
+| status | DishReviewStatus | NOT NULL, default VISIBLE | VISIBLE / HIDDEN |
+| moderationNote | varchar(300) | NULL | admin moderation note |
+| moderatedById | uuid | FK → users SET NULL | moderator user; relation `DishReviewModerator` |
+| moderatedAt | timestamptz | NULL | last moderation time |
+| createdAt / updatedAt | timestamptz | NOT NULL | |
+
+**UNIQUE(orderId, dishId)** — one review per delivered order's dish.  
+**Indexes:** `(dishId, status, createdAt)`, `(kitchenId, status)`, `(status, createdAt)`, `(userId)`.
+
+> **Review & moderation rules (FR-9.17–FR-9.21):** a review is allowed only for the customer's own `DELIVERED` order and a dish that belongs to that order; duplicates return `409`. Public dish ratings/recent reviews only use `status = VISIBLE`. Admins hide/restore reviews (`status`, note, moderator, timestamp) rather than deleting them. The kitchen owner can reply to/edit a reply on a visible review of their kitchen. Dish flags are refreshed after review/report changes: flag when ≥ 5 visible reviews in 30 days have average < 2.5, or ≥ 3 pending `DISH_REVIEW` reports target its visible reviews in 30 days; the flag clears when neither holds and `flaggedAt` is preserved while still flagged.
 
 ---
 
@@ -431,6 +586,16 @@ Same ingredient + same family → sum in base unit → display friendly (≥ 100
 | MealPlan → MealEntries | 1 : N | FK + unique (plan,date,slot) |
 | MealPlan → GroceryList | 1 : 0..1 | FK on grocery_lists |
 | GroceryList → GroceryItems | 1 : N | FK + cascade |
+| User → Kitchens | 1 : N | `kitchens.ownerId` FK |
+| Kitchen → Dishes | 1 : N | FK + cascade |
+| Kitchen → Orders | 1 : N | FK + cascade |
+| User → Orders | 1 : N | `orders.userId` FK |
+| Order → OrderItems | 1 : N | FK + cascade |
+| Order → OrderStatusEvents | 1 : N | FK + cascade |
+| User → Addresses | 1 : N | `addresses.userId` FK + cascade (max 10 in app) |
+| Dish → OrderItems | 1 : N | FK from `order_items.dishId`, nullable, `SET NULL` on dish delete |
+| Order / Dish / Kitchen / User → DishReviews | 1 : N | FKs on `dish_reviews` with unique `(orderId, dishId)`; moderator FK `SET NULL` |
+| User → DishReview moderation | 1 : N (optional) | `dish_reviews.moderatedById` FK `SET NULL` |
 
 ---
 
@@ -448,8 +613,9 @@ Same ingredient + same family → sum in base unit → display friendly (≥ 100
    - Never edit an applied migration — create a new one.
    - Additive changes preferred (new column nullable/defaulted) to avoid data loss.
    - Enums extended via `ALTER TYPE ... ADD VALUE` (Prisma handles when using `migrate dev`).
+   - **Live-data additive migrations:** `prisma migrate deploy` can ship new tables/columns to a populated demo DB without a reset (as with `20261219073000_cloud_kitchen`: `ADD COLUMN IF NOT EXISTS` guards for pre-existing recipe nutrition columns + generated DDL for the new enum/tables — resolved prior drift, kept all users/recipes).
    - `pg_trgm` extension enabled in first migration: `CREATE EXTENSION IF NOT EXISTS pg_trgm;` via `@@map` custom migration or `init` migration.
-5. **Seed** (`prisma/seed.ts`): 5 users → 150+ ingredients + aliases → categories/cuisines → 30 recipes with ingredients/instructions → sample likes/ratings/comments → 1 meal plan + grocery list.
+5. **Seed** (`prisma/seed.mjs`): 4 demo users (`demo_chef`, `demo_baker`, `demo_grill` + admin `demo_admin`, password `Demo1234!`) → 211 ingredients + 234 aliases → 6 categories / 10 cuisines → 103 recipes (38 catalog + 75 curated Indian dishes) with 1318 ingredient links + 490 instructions → 155 ratings + 150 likes + 38 comments + 15 cooked attempts, 6 follow edges → 4 current-week 7×3 meal plans (21 distinct dishes each) with generated grocery lists → 2 cloud kitchens, 11 categorised dishes, 1 sample order with structured address + 3 status events. See §9.
 
 ---
 
@@ -476,6 +642,9 @@ model User {
   avatarUrl     String?   @map("avatar_url") @db.VarChar(500)
   interests     String[]  @default([])
   role          Role      @default(USER)
+  isBanned      Boolean   @default(false) @map("is_banned")
+  banReason     String?   @map("ban_reason") @db.VarChar(300)
+  bannedAt      DateTime? @map("banned_at")
   createdAt     DateTime  @default(now())
   updatedAt     DateTime  @updatedAt
 
@@ -593,23 +762,32 @@ LIMIT 20;
 
 ## 9. Seed Data Plan (demo-ready)
 
-| Table | Count |
+| Table | Seeded count |
 |---|---|
-| users | 5 (1 admin, 4 cooks with avatars) |
-| ingredients | 150+ |
-| ingredient_aliases | 200+ (aloo, pyaz, dhaniya, potatoes, paneer… ) |
-| categories / cuisines | 6 / 10 |
-| recipes | 30 (mix of cuisines, times, veg/non-veg, 1–2 private) |
-| recipe_ingredients | ~250 |
-| instructions | ~240 |
-| likes / favorites | ~120 combined |
-| ratings | ~80 (varied stars) |
-| comments | ~60 (with replies) |
-| follows | ~20 edges |
-| cooked_attempts | 8 |
-| meal_plans + entries | 2 weeks for demo user |
-| grocery_lists + items | 1 generated list |
-| reports | 3 sample |
+| users | 3 demo cooks (`demo_chef`, `demo_baker`, `demo_grill`, password `Demo1234!`) + admin `demo_admin` (`seed_user_admin`, `ADMIN`, password `Demo1234!`, excluded from social/plan graphs); pre-existing `rajgupta` is kept and also gets a weekly plan |
+| ingredients | 211 (incl. curated Indian additions like paneer, soya chaap, besan, jaggery, ker/sangri) |
+| ingredient_aliases | 234 (aloo, pyaz, dhaniya, sooji, gobhi, lehsun, desi ghee…) |
+| categories / cuisines | 6 / 10 (Breakfast 31, Lunch 35, Dinner 35, Dessert 1, Snack 1, Beverage 2) |
+| recipes | 103 — 38 catalog recipes + **75 curated Indian dishes** (25 Breakfast / 25 Lunch / 25 Dinner; 10 overlap replaced in place) with local covers `/uploads/covers/indian-<slug>.jpg` |
+| recipe_ingredients | 1318 links |
+| instructions | 490 steps |
+| likes | 150 seeded (2 per curated dish from the other demo cooks) |
+| favorites | demo favorites are not seeded (real account rows preserved) |
+| ratings | 155 seeded — 6 pinned testimonial reviews (`2026-01-01`) + 149 curated-dish ratings (12 with full reviews, pinned Mar 2026) |
+| comments | 38 (19 top-level comments + one-level replies on every 4th curated dish) |
+| follows | 6 edges (complete graph among the 3 demo cooks) |
+| cooked_attempts | 15 "I Tried This" posts on curated dishes (photo = dish cover) |
+| meal_plans + entries | 4 current-week plans (`rajgupta`, `demo_chef`, `demo_baker`, `demo_grill`): 7 days × 3 slots = 21 distinct, slot-correct dishes each; older seeded weeks remain in history |
+| grocery_lists + items | 4 generated current-week lists (68–73 items each, scaled by entry servings and unit-merged) |
+| reports | none seeded |
+| dish_reviews | none seeded (created by verified customers; pending/hidden moderation state is exercised in e2e) |
+| kitchens | 2 — Spice Route Kitchen (`demo_chef`, Koramangala, open, `APPROVED`), Mira's Bake House (`demo_baker`, Indiranagar, open, `APPROVED`); review fields are null/default |
+| dishes | 11 — 6 + 5 (prices ₹79–₹249 in paise, prep 10–35 min, veg + non-veg); categories: Spice = Main Course / Rice & Biryani / Breakfast, Mira's = Desserts / Breads & Pizzas / Beverages / Breakfast / Main Course |
+| orders + order_items | 1 sample order `seed_order_1` for `rajgupta` at Spice Route Kitchen — PREPARING, Paneer Butter Masala × 1 + Aloo Paratha × 2, subtotal 34700, delivery 2500, total 37200 (₹372), structured Koramangala/Bengaluru address snapshot |
+| order_status_events | 3 seeded events for `seed_order_1`: PLACED (18 min ago), ACCEPTED (15 min ago), PREPARING (8 min ago) |
+| addresses | none seeded — users create up to 10 saved addresses via `/addresses` or checkout `saveAddress` |
+
+*Seed rows are idempotent: recipe content is upserted (never deleted), demo social rows are keyed deterministically (`seed_comment_*`, `seed_attempt_*`, unique `(user, recipe)` pairs), seeded plans/grocery lists are replaced only for the week being seeded (plan/entry/grocery ids include the week key so history survives re-seeds), and marketplace rows are delete-and-reinsert under their `seed_*` ids (sample order events cascade); user-created saved addresses, orders and uploaded dish images are preserved. Curated dish photo sources and licenses are in [IMAGE_CREDITS.md](IMAGE_CREDITS.md).*
 
 ---
 

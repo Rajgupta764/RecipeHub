@@ -6,5 +6,6 @@ import { SearchService } from './search.service.js';
 @Module({
   controllers: [SearchController],
   providers: [SearchService, IngredientResolverService],
+  exports: [SearchService],
 })
 export class SearchModule {}

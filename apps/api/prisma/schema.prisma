@@ -22,6 +22,7 @@ enum Visibility {
 enum ReportTarget {
   RECIPE
   COMMENT
+  DISH_REVIEW
 }
 
 enum ReportStatus {
@@ -42,6 +43,27 @@ enum GroceryItemSource {
   MANUAL
 }
 
+enum KitchenStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+enum DishReviewStatus {
+  VISIBLE
+  HIDDEN
+}
+
+enum OrderStatus {
+  PLACED
+  ACCEPTED
+  PREPARING
+  READY
+  OUT_FOR_DELIVERY
+  DELIVERED
+  CANCELLED
+}
+
 model User {
   id           String   @id @default(uuid())
   name         String   @db.VarChar(50)
@@ -52,6 +74,9 @@ model User {
   avatarUrl    String?  @map("avatar_url") @db.VarChar(500)
   interests    String[] @default([])
   role         Role     @default(USER)
+  isBanned     Boolean  @default(false) @map("is_banned")
+  banReason    String?  @map("ban_reason") @db.VarChar(300)
+  bannedAt     DateTime? @map("banned_at")
   createdAt    DateTime @default(now()) @map("created_at")
   updatedAt    DateTime @updatedAt @map("updated_at")
 
@@ -67,6 +92,11 @@ model User {
   reports       Report[]
   mealPlans     MealPlan[]
   groceryLists  GroceryList[]
+  kitchens      Kitchen[]
+  orders        Order[]
+  addresses     Address[]
+  dishReviews   DishReview[]
+  moderatedReviews DishReview[] @relation("DishReviewModerator")
 
   @@map("users")
 }
@@ -169,6 +199,8 @@ model Recipe {
   prepTimeMin   Int        @map("prep_time_min")
   cookTimeMin   Int        @map("cook_time_min")
   servings      Int
+  kcalPerServing    Int    @default(0) @map("kcal_per_serving")
+  proteinPerServing Int    @default(0) @map("protein_per_serving")
   categoryId    String     @map("category_id")
   cuisineId     String     @map("cuisine_id")
   visibility    Visibility @default(PUBLIC)
@@ -406,4 +438,170 @@ model GroceryItem {
 
   @@index([groceryListId, position])
   @@map("grocery_items")
+}
+
+// --- cloud kitchen marketplace (Phase 9, leader feedback) -------------------
+
+model Kitchen {
+  id        String   @id @default(uuid())
+  ownerId   String   @map("owner_id")
+  name      String   @db.VarChar(80)
+  slug      String   @unique @db.VarChar(80)
+  area      String   @db.VarChar(60)
+  tagline   String?  @db.VarChar(200)
+  imageUrl  String?  @map("image_url") @db.VarChar(500)
+  isOpen     Boolean       @default(true) @map("is_open")
+  status     KitchenStatus @default(APPROVED)
+  reviewNote String?       @map("review_note") @db.VarChar(300)
+  reviewedAt DateTime?     @map("reviewed_at")
+  createdAt  DateTime      @default(now()) @map("created_at")
+  updatedAt  DateTime      @updatedAt @map("updated_at")
+
+  owner  User     @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  dishes Dish[]
+  orders Order[]
+  reviews DishReview[]
+
+  @@index([isOpen])
+  @@index([status])
+  @@map("kitchens")
+}
+
+model Dish {
+  id          String   @id @default(uuid())
+  kitchenId   String   @map("kitchen_id")
+  name        String   @db.VarChar(80)
+  description String?  @db.VarChar(300)
+  category    String   @default("Main Course") @db.VarChar(40)
+  priceCents  Int      @map("price_cents")
+  prepTimeMin Int      @default(20) @map("prep_time_min")
+  isVeg       Boolean  @default(true) @map("is_veg")
+  available   Boolean  @default(true)
+  imageUrl    String?  @map("image_url") @db.VarChar(500)
+  flaggedForReview Boolean @default(false) @map("flagged_for_review")
+  flagReason  String?  @map("flag_reason") @db.VarChar(300)
+  flaggedAt   DateTime? @map("flagged_at")
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  kitchen    Kitchen      @relation(fields: [kitchenId], references: [id], onDelete: Cascade)
+  orderItems OrderItem[]
+  reviews    DishReview[]
+
+  @@index([kitchenId, available])
+  @@index([flaggedForReview])
+  @@map("dishes")
+}
+
+model Order {
+  id               String      @id @default(uuid())
+  userId           String      @map("user_id")
+  kitchenId        String      @map("kitchen_id")
+  status           OrderStatus @default(PLACED)
+  address          String      @db.VarChar(300)
+  recipientName    String?     @map("recipient_name") @db.VarChar(80)
+  phone            String?     @db.VarChar(15)
+  pincode          String?     @db.VarChar(10)
+  line1            String?     @db.VarChar(150)
+  line2            String?     @db.VarChar(200)
+  landmark         String?     @db.VarChar(100)
+  city             String?     @db.VarChar(80)
+  state            String?     @db.VarChar(80)
+  note             String?     @db.VarChar(300)
+  subtotalCents    Int         @map("subtotal_cents")
+  deliveryFeeCents Int         @default(0) @map("delivery_fee_cents")
+  totalCents       Int         @map("total_cents")
+  placedAt         DateTime    @default(now()) @map("placed_at")
+  updatedAt        DateTime    @updatedAt @map("updated_at")
+
+  user    User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  kitchen Kitchen            @relation(fields: [kitchenId], references: [id], onDelete: Cascade)
+  items   OrderItem[]
+  history OrderStatusEvent[]
+  reviews DishReview[]
+
+  @@index([userId, placedAt])
+  @@index([kitchenId, status])
+  @@map("orders")
+}
+
+model OrderStatusEvent {
+  id        String      @id @default(uuid())
+  orderId   String      @map("order_id")
+  status    OrderStatus
+  createdAt DateTime    @default(now()) @map("created_at")
+
+  order Order @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  @@index([orderId, createdAt])
+  @@map("order_status_events")
+}
+
+model Address {
+  id        String   @id @default(uuid())
+  userId    String   @map("user_id")
+  label     String   @default("Home") @db.VarChar(30)
+  fullName  String   @map("full_name") @db.VarChar(80)
+  phone     String   @db.VarChar(15)
+  pincode   String   @db.VarChar(10)
+  line1     String   @db.VarChar(150)
+  line2     String   @db.VarChar(200)
+  landmark  String?  @db.VarChar(100)
+  city      String   @db.VarChar(80)
+  state     String   @db.VarChar(80)
+  isDefault Boolean  @default(false) @map("is_default")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("addresses")
+}
+
+model OrderItem {
+  id         String  @id @default(uuid())
+  orderId    String  @map("order_id")
+  dishId     String? @map("dish_id")
+  name       String  @db.VarChar(80)
+  priceCents Int     @map("price_cents")
+  quantity   Int
+
+  order Order @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  dish  Dish? @relation(fields: [dishId], references: [id], onDelete: SetNull)
+
+  @@index([orderId])
+  @@map("order_items")
+}
+
+/// Delivery-gated dish review: one per (order, dish); moderators may hide abusive reviews.
+model DishReview {
+  id              String           @id @default(uuid())
+  orderId         String           @map("order_id")
+  dishId          String           @map("dish_id")
+  kitchenId       String           @map("kitchen_id")
+  userId          String           @map("user_id")
+  stars           Int
+  comment         String?          @db.VarChar(500)
+  ownerReply      String?          @map("owner_reply") @db.VarChar(500)
+  ownerRepliedAt  DateTime?        @map("owner_replied_at")
+  status          DishReviewStatus @default(VISIBLE)
+  moderationNote  String?          @map("moderation_note") @db.VarChar(300)
+  moderatedById   String?          @map("moderated_by_id")
+  moderatedAt     DateTime?        @map("moderated_at")
+  createdAt       DateTime         @default(now()) @map("created_at")
+  updatedAt       DateTime         @updatedAt @map("updated_at")
+
+  order     Order  @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  dish      Dish   @relation(fields: [dishId], references: [id], onDelete: Cascade)
+  kitchen   Kitchen @relation(fields: [kitchenId], references: [id], onDelete: Cascade)
+  user      User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  moderator User?  @relation("DishReviewModerator", fields: [moderatedById], references: [id], onDelete: SetNull)
+
+  @@unique([orderId, dishId])
+  @@index([dishId, status, createdAt])
+  @@index([kitchenId, status])
+  @@index([status, createdAt])
+  @@index([userId])
+  @@map("dish_reviews")
 }

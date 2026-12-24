@@ -6,11 +6,14 @@ import {
   ChefHat,
   Heart,
   LogOut,
+  MapPin,
   Menu,
   MessageSquare,
   NotebookPen,
-  Search,
+  ReceiptText,
+  ShieldCheck,
   Star,
+  Store,
   UserPlus,
   UserRound,
   X,
@@ -192,6 +195,8 @@ function navLinkCls(isActive: boolean): string {
 const navLinks = [
   { to: '/', label: 'Discover', end: true },
   { to: '/search', label: 'Search', end: false },
+  { to: '/ai', label: 'AI Kitchen', end: false },
+  { to: '/kitchens', label: 'Kitchens', end: false },
   { to: '/planner', label: 'Planner', end: false },
   { to: '/community', label: 'Community', end: false },
 ];
@@ -270,7 +275,7 @@ export function NavBar() {
 
   return (
     <header className={headerCls}>
-      <div className="flex items-center justify-between gap-3 px-6 py-3 lg:px-14 xl:px-16">
+      <div className="mx-auto flex w-full max-w-[1360px] items-center justify-between gap-3 px-6 py-3 lg:px-10">
         {/* Left pill — logo + primary nav + hamburger */}
         <div className="flex h-12 items-center gap-2 rounded-full bg-card py-1.5 pl-1.5 pr-3 shadow-chip lg:gap-1 lg:pr-2">
           <Link
@@ -309,17 +314,8 @@ export function NavBar() {
           </button>
         </div>
 
-        {/* Right pill — search icon | divider | auth */}
+        {/* Right pill — auth + notifications */}
         <div className="hidden h-12 items-center gap-1 rounded-full bg-card py-1.5 pl-1.5 pr-1.5 shadow-chip sm:flex">
-          <Link
-            to="/search"
-            aria-label="Search recipes"
-            className="rounded-full p-2.5 text-ink-deep transition-colors hover:bg-tint"
-          >
-            <Search className="h-5 w-5" aria-hidden />
-          </Link>
-          <span className="h-5 w-px bg-forest/10" aria-hidden />
-
           {status === 'authenticated' && user ? (
             <>
               <NotificationBell />
@@ -358,6 +354,40 @@ export function NavBar() {
                     >
                       <NotebookPen className="h-4 w-4" aria-hidden /> My recipes
                     </Link>
+                    <Link
+                      to="/orders"
+                      role="menuitem"
+                      onClick={() => setMenuOpen(false)}
+                      className="flex items-center gap-2 px-4 py-2.5 text-sm text-ink-deep hover:bg-tint"
+                    >
+                      <ReceiptText className="h-4 w-4" aria-hidden /> My orders
+                    </Link>
+                    <Link
+                      to="/kitchen"
+                      role="menuitem"
+                      onClick={() => setMenuOpen(false)}
+                      className="flex items-center gap-2 px-4 py-2.5 text-sm text-ink-deep hover:bg-tint"
+                    >
+                      <Store className="h-4 w-4" aria-hidden /> Kitchen dashboard
+                    </Link>
+                    <Link
+                      to="/addresses"
+                      role="menuitem"
+                      onClick={() => setMenuOpen(false)}
+                      className="flex items-center gap-2 px-4 py-2.5 text-sm text-ink-deep hover:bg-tint"
+                    >
+                      <MapPin className="h-4 w-4" aria-hidden /> Saved addresses
+                    </Link>
+                    {user.role === 'ADMIN' && (
+                      <Link
+                        to="/admin"
+                        role="menuitem"
+                        onClick={() => setMenuOpen(false)}
+                        className="flex items-center gap-2 px-4 py-2.5 text-sm text-ink-deep hover:bg-tint"
+                      >
+                        <ShieldCheck className="h-4 w-4" aria-hidden /> Admin panel
+                      </Link>
+                    )}
                     <button
                       type="button"
                       role="menuitem"
@@ -454,6 +484,32 @@ export function NavBar() {
                 </>
               )}
             </div>
+            {status === 'authenticated' && user && (
+              <div className="mt-2 grid grid-cols-2 gap-2">
+                <Link to="/orders" onClick={closeMobile}>
+                  <Button variant="ghost" size="sm" className="w-full">
+                    My orders
+                  </Button>
+                </Link>
+                <Link to="/kitchen" onClick={closeMobile}>
+                  <Button variant="ghost" size="sm" className="w-full">
+                    Kitchen dashboard
+                  </Button>
+                </Link>
+                <Link to="/addresses" onClick={closeMobile}>
+                  <Button variant="ghost" size="sm" className="w-full">
+                    Saved addresses
+                  </Button>
+                </Link>
+                {user.role === 'ADMIN' && (
+                  <Link to="/admin" onClick={closeMobile}>
+                    <Button variant="ghost" size="sm" className="w-full">
+                      Admin panel
+                    </Button>
+                  </Link>
+                )}
+              </div>
+            )}
           </div>
         </div>
       )}

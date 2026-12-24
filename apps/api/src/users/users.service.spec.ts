@@ -126,6 +126,9 @@ describe('UsersService', () => {
         avatarUrl: null,
         interests: [],
         role: 'USER' as const,
+        isBanned: false,
+        banReason: null,
+        bannedAt: null,
         createdAt: new Date(),
         updatedAt: new Date(),
       };
@@ -174,6 +177,20 @@ describe('UsersService', () => {
       const list = await service.popular({ id: me } as unknown as User);
 
       expect(list[0].isFollowing).toBe(false);
+    });
+
+    it('includes accounts with no recipes and no followers so new users are followable', async () => {
+      prisma.user.findMany.mockResolvedValue([
+        { id: 'u1', name: 'A', username: 'a', avatarUrl: null },
+        { id: 'u2', name: 'B', username: 'b', avatarUrl: null },
+      ]);
+      prisma.recipe.groupBy.mockResolvedValue([{ userId: 'u1', _count: { _all: 2 } }]);
+      prisma.follow.groupBy.mockResolvedValue([]);
+
+      const list = await service.popular(null);
+
+      expect(list.map((u) => u.id)).toEqual(['u1', 'u2']);
+      expect(list[1]).toMatchObject({ recipesCount: 0, followersCount: 0 });
     });
   });
 });

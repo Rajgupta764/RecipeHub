@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
-import { Salad, Search, X } from 'lucide-react';
+import { Salad, Search, Sparkles, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { Button } from '../../components/ui/Button';
 import { EmptyState } from '../../components/ui/EmptyState';
 import { PageHeader } from '../../components/ui/PageHeader';
@@ -64,6 +64,17 @@ export function SearchPage() {
   const [chips, setChips] = useState<Chip[]>([]);
   const [input, setInput] = useState('');
   const [submitted, setSubmitted] = useState(false);
+
+  // A fresh ?q= (from the home search box or history) must show text results —
+  // never stale kitchen chips. Render-time adjustment, same as FollowButton.
+  const [seenQ, setSeenQ] = useState(textQ);
+  if (textQ !== seenQ) {
+    setSeenQ(textQ);
+    if (textQ) {
+      setChips([]);
+      setSubmitted(false);
+    }
+  }
 
   const [maxTime, setMaxTime] = useState<number | null>(null);
   const [veg, setVeg] = useState<boolean | null>(null);
@@ -156,6 +167,7 @@ export function SearchPage() {
       setInput('');
       setActive(-1);
       setOpen(false);
+      setSubmitted(true);
       return;
     }
     const next = chipsFromText(input);
@@ -163,6 +175,7 @@ export function SearchPage() {
       addChips(next);
       setInput('');
       setActive(-1);
+      setSubmitted(true);
     }
   };
 
@@ -233,6 +246,27 @@ export function SearchPage() {
       />
 
       <div className="container-page section">
+        {/* AI Kitchen Assistant entry (C6) */}
+        <Link
+          to="/ai"
+          className="group mb-6 flex max-w-3xl items-center justify-between gap-4 rounded-card border border-forest/10 bg-sage px-5 py-4 transition-shadow hover:shadow-soft"
+        >
+          <span className="flex items-start gap-3">
+            <Sparkles className="mt-0.5 h-5 w-5 shrink-0 text-terracotta" aria-hidden />
+            <span>
+              <span className="block text-sm font-semibold text-forest-deep">
+                Short on time? Describe your kitchen in one sentence
+              </span>
+              <span className="block text-xs text-muted-grey">
+                The AI assistant turns "2 potatoes, 1 onion" into ranked picks with a shopping list.
+              </span>
+            </span>
+          </span>
+          <span className="shrink-0 text-sm font-semibold text-forest-deep group-hover:underline">
+            Try it →
+          </span>
+        </Link>
+
         {/* Ingredient input panel (DESIGN §5.2) */}
         <div ref={boxRef} className="max-w-3xl rounded-card border border-forest/10 bg-card p-6 shadow-soft">
           <label htmlFor="kitchen-input" className="text-xs font-semibold uppercase tracking-[0.1em] text-muted-grey">
@@ -303,6 +337,7 @@ export function SearchPage() {
                         setInput('');
                         setOpen(false);
                         setActive(-1);
+                        setSubmitted(true);
                       }}
                       className={`flex w-full cursor-pointer items-center gap-2 px-4 py-2.5 text-left text-sm ${
                         i === active ? 'bg-tint' : 'bg-card'

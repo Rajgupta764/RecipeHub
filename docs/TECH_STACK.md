@@ -10,9 +10,9 @@
 | Layer | Technology | Version target |
 |---|---|---|
 | Language (all layers) | **TypeScript** | 5.x |
-| Frontend framework | **React** | 18.x |
-| Build tool | **Vite** | 6.x |
-| Styling | **Tailwind CSS** | 3.x/4.x |
+| Frontend framework | **React** | 19.x |
+| Build tool | **Vite** | 8.x |
+| Styling | **Tailwind CSS** | 3.x |
 | Server-state data | **TanStack Query** | 5.x |
 | Client UI state | **Zustand** | 5.x |
 | Routing | **React Router** | 7.x |
@@ -26,13 +26,14 @@
 | Image storage | **Cloudinary** | free tier |
 | API docs | **Swagger** (`@nestjs/swagger`) | — |
 | Rate limiting | **@nestjs/throttler** | — |
+| AI assistant (C6) | **@nestjs/ai** + **Vercel AI SDK** (`ai`, `@ai-sdk/google`) → Google Gemini free tier | 1.x / 7.x |
 | Testing | **Vitest** (+ Supertest for e2e) | — |
 | Lint / format | **oxlint + Prettier** | — |
 | Monorepo | **pnpm workspaces** | — |
 | Local infra | **Docker Compose** (Postgres only) | — |
 | Deployment (target) | **Render** (API) + **Vercel** (web) | free tiers |
 
-**Optional / Phase 8 only:** Google Gemini or OpenAI API (recipe generation), Google Vision (image recognition), Socket.IO (real-time), Google OAuth.
+**Optional / Phase 8 only:** Google Vision (image recognition), Socket.IO (real-time), Google OAuth. Google Gemini is already in use for the AI Kitchen Assistant (C6, free tier, graceful fallback when no key).
 
 ---
 
@@ -71,14 +72,20 @@ apps/web/src/
 ├── app/                # router, providers, layout
 ├── features/
 │   ├── auth/           # login, register
+│   ├── ai/             # AI Kitchen Assistant page (C6)
 │   ├── home/           # landing feed
 │   ├── community/      # following/discover feed (D5)
+│   ├── kitchens/       # /kitchens browse + /kitchens/:slug category menu, cart, CheckoutModal (M1–M3, M7)
+│   ├── addresses/      # /addresses saved address book + shared AddressFields (M7)
+│   ├── orders/         # /orders list + /orders/:id tracking/timeline, StatusPill, OrderAddress (M4–M5)
+│   ├── kitchen/        # /kitchen owner dashboard (approval status, edit/resubmit) + OpenKitchenModal + DishManager/DishFormModal (M6, M8, M10)
+│   ├── admin/          # /admin global admin panel: stats, kitchen moderation, user roles/bans, menu manager, orders (M9)
 │   ├── profile/        # profile page tabs
 │   ├── recipes/        # list/detail/form/reviews/attempts
 │   ├── search/         # What's in My Kitchen
 │   └── planner/        # weekly grid + grocery sidebar (P6)
 ├── components/         # shared UI (Button, Modal, RecipeCard…)
-├── lib/                # api client, query client, typed fetchers (recipes, social, planner)
+├── lib/                # api client, query client, typed fetchers (recipes, social, planner, ai, marketplace)
 └── assets/
 ```
 
@@ -87,7 +94,7 @@ apps/web/src/
 ## 3. Backend Decisions
 
 ### 3.1 NestJS
-- **Why:** modular architecture (one module per domain: `auth`, `recipes`, `search`, `social`, `planner`, `grocery`), dependency injection, guards/interceptors/pipes as first-class — demonstrates real backend engineering (SRS constraint C1).
+- **Why:** modular architecture (one module per domain: `auth`, `recipes`, `search`, `social`, `planner`, `grocery`, `ai`, `kitchens`, `orders`), dependency injection, guards/interceptors/pipes as first-class — demonstrates real backend engineering (SRS constraint C1).
 - **Rejected — Express raw:** no structure, validation/DTOs manual, weaker demo for examiner.
 - **Rejected — Fastify:** NestJS default express adapter is sufficient; swapping adds friction.
 - **Rejected — tRPC:** couples frontend/backend contracts tightly; REST + Swagger is clearer for a viva.
@@ -109,10 +116,17 @@ Register/Login
   → access JWT  (15 min default, HS256, payload: sub, username, role)
   → refresh token (random, stored SHA-256 hashed, 7 days,
      httpOnly + SameSite=Strict cookie, path /api/v1/auth,
-     rotated every refresh, family reuse-detection revokes session)
+     rotated every refresh, family reuse-detection revokes session,
+     30s reuse-grace — REFRESH_REUSE_GRACE_MS, 0 in tests — so two
+     concurrent same-token refreshes don't self-revoke)
 
 Guards: global bearer guard (@Public() to opt out)
         + @Authenticate({ optional: true }) for public-with-viewer routes
+
+Client hardening (apps/web): single-flight refresh (module-level promise),
+        Web Locks for cross-tab coordination, keepalive fetch so an in-flight
+        refresh survives page unload, bootstrap retry loop (~31s) + explicit
+        "session expired" event on definitive 401/403
 ```
 
 - **Rejected — sessions in DB only:** JWT demonstrates industry pattern; refresh table still gives revocation.
@@ -136,7 +150,12 @@ apps/api/src/
 ├── users/
 ├── recipes/                # recipe CRUD + catalog-facing endpoints
 ├── search/                 # ingredient + text search
-├── social/                 # likes, comments, ratings, favorites, follows, attempts, reports, feed, notifications
+├── ai/                     # AI Kitchen Assistant (C6): parse → rank → tip, fallback parser
+├── kitchens/               # cloud kitchens: list, detail/menu, mine, create (M10), update, dish CRUD + image upload (M1–M2, M8)
+├── addresses/              # saved addresses CRUD + shared DTO/formatting (M7)
+├── admin/                  # AdminGuard + all kitchens/orders for ADMIN (M9)
+├── orders/                 # orders: order-state machine (customer/owner/admin), COD place/views/transitions + history (M3–M6)
+├── social/                 # likes, comments, ratings, favorites, follows, attempts, reports, feed, notifications, testimonials
 ├── meal-plans/             # weekly plan + entries (P6)
 ├── grocery/                # list generation, unit merge, check-off (P6)
 ├── health/
@@ -179,12 +198,14 @@ Full design: **[SCHEMA.md](SCHEMA.md)**.
 
 | Layer | Tool | Scope |
 |---|---|---|
-| Unit | Vitest | match% calculator, unit-merge logic, week math, Bayesian rating, slug generator |
-| Integration (e2e) | Vitest + Supertest | auth flows, recipe CRUD ownership, search, social, planner (`test/*.e2e-spec.ts`, serial) |
-| Frontend | Vitest + Testing Library | critical components (ingredient chip, planner cell) — planned |
+| Unit | Vitest | match% calculator, unit-merge logic, week math, Bayesian rating, slug generator, review flagging/moderation rules, report target validation/flag refresh |
+| Integration (e2e) | Vitest + Supertest | auth flows, recipe CRUD ownership, search, social, planner, AI kitchen, marketplace/orders/reviews/moderation (`test/*.e2e-spec.ts`, serial) |
+| Frontend | Vitest + Testing Library | `quantity.spec.ts` — 16 tests for `formatQuantity`, unit pluralisation, fraction/mixed-number formatting and ingredient line rendering; `address.spec.ts` — 7 tests for address validation/formatting, saved-address mapping and digit masking |
 | Manual | DoD smoke scripts (`apps/api/dod*-test.mjs`) + demo script in FEATURES.md | viva walkthrough |
 
 Target: **≥ 60% line coverage** on `apps/api/src/**/services` (NFR-9).
+
+Current (Dec 2026, after dish reviews/moderation): **159 unit (136 API + 23 web) + 144 e2e** passing (`pnpm --filter api test` → 17 files / `pnpm --filter web test` → 2 files / `pnpm --filter api run test:e2e` → 9 files serial); lint + typecheck green (one pre-existing lint warning in `RecipeForm.tsx`). Coverage % not yet measured against the 60% target.
 
 ---
 
@@ -224,6 +245,7 @@ Final year project/
 │   │   │   ├── app.module.ts
 │   │   │   ├── common/
 │   │   │   ├── auth/  users/  recipes/  search/
+│   │   │   ├── ai/  kitchens/  orders/  addresses/  admin/
 │   │   │   ├── social/  meal-plans/  grocery/
 │   │   │   ├── health/  prisma/
 │   │   │   └── generated/prisma/  # prisma generate output
@@ -235,7 +257,7 @@ Final year project/
 │   └── web/                      # React + Vite
 │       ├── src/
 │       │   ├── app/
-│       │   ├── features/          # auth, community, home, planner, profile, recipes, search
+│       │   ├── features/          # ai, auth, community, home, kitchens, orders, kitchen, addresses, admin, planner, profile, recipes, search
 │       │   ├── components/
 │       │   ├── lib/
 │       │   └── assets/
@@ -301,6 +323,7 @@ VITE_API_URL="http://localhost:3000/api/v1"
 | Images | Cloudinary | S3, local disk | free, CDN, simple |
 | Search | pg_trgm + tsvector | Elasticsearch | scale-appropriate |
 | Realtime | polling/refetch | Socket.IO | defer complexity |
+| Marketplace | COD only, flat ₹25 fee, server-priced orders, snapshotted line items + structured address, guarded state machine + status timeline, owner/admin dish CRUD with local image upload, saved address book, self-service kitchen onboarding, admin panel | full payments, cart service, online delivery tracking | 2-week leader-feedback push + Zomato-like upgrade; keeps viva demo self-contained |
 | Monorepo | pnpm workspaces | turborepo, separate repos | simple, shared types |
 
 ---

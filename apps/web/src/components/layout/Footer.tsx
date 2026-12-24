@@ -168,7 +168,6 @@ export function Footer() {
             <ul className="space-y-2 text-sm text-cream/50">
               <li>Terms of service</li>
               <li>Privacy policy</li>
-              <li>B.Tech CSE project</li>
             </ul>
           </div>
         </div>
@@ -176,7 +175,7 @@ export function Footer() {
         {/* Bottom bar */}
         <div className="border-t border-white/10">
           <div className="container-page flex flex-wrap items-center justify-between gap-2 py-5 text-xs text-cream/50">
-            <span>© {YEAR} RecipeHub · B.Tech CSE Final Year Project</span>
+            <span>© {YEAR} RecipeHub</span>
             <span>Cooked with care, served with love.</span>
           </div>
         </div>

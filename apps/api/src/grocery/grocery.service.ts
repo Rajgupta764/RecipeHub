@@ -13,6 +13,7 @@ export interface ItemView {
   source: string;
   checked: boolean;
   position: number;
+  category: string | null;
   origins: { title: string; slug: string }[];
 }
 
@@ -141,6 +142,7 @@ export class GroceryService {
         source: item.source,
         checked: item.checked,
         position: item.position,
+        category: null,
         origins: [],
       },
     };
@@ -156,7 +158,10 @@ export class GroceryService {
     const list = await this.prisma.groceryList.findUniqueOrThrow({
       where: { id: listId },
       include: {
-        items: { orderBy: [{ position: 'asc' }, { createdAt: 'asc' }] },
+        items: {
+          orderBy: [{ position: 'asc' }, { createdAt: 'asc' }],
+          include: { ingredient: { select: { category: true } } },
+        },
         mealPlan: { select: { id: true } },
       },
     });
@@ -174,6 +179,7 @@ export class GroceryService {
         source: item.source,
         checked: item.checked,
         position: item.position,
+        category: item.ingredient?.category ?? null,
         origins: item.ingredientId ? (origins.get(item.ingredientId) ?? []) : [],
       })),
     };

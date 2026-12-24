@@ -16,6 +16,9 @@ const ENTRY_RECIPE_SELECT = {
   coverImageUrl: true,
   servings: true,
   isVeg: true,
+  kcalPerServing: true,
+  proteinPerServing: true,
+  category: { select: { name: true, slug: true } },
 } satisfies Prisma.RecipeSelect;
 
 export interface EntryView {

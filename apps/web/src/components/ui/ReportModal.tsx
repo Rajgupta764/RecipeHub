@@ -5,18 +5,20 @@ import { getErrorMessage } from '../../lib/api';
 import { createReport } from '../../lib/social';
 import { Button } from './Button';
 import { Modal } from './Modal';
+import { useToast } from './toastContext';
 
 interface ReportModalProps {
   open: boolean;
-  targetType: 'RECIPE' | 'COMMENT';
+  targetType: 'RECIPE' | 'COMMENT' | 'DISH_REVIEW';
   targetId: string;
-  /** Human label for the target — "recipe" or "comment". */
+  /** Human label for the target — "recipe", "comment" or "dish review". */
   label: string;
   onClose: () => void;
 }
 
-/** FEATURES D8 — report a recipe or comment for moderation. */
+/** FEATURES D8 — report a recipe, comment or dish review for moderation. */
 export function ReportModal({ open, targetType, targetId, label, onClose }: ReportModalProps) {
+  const { toast } = useToast();
   const [reason, setReason] = useState('');
   const [error, setError] = useState<string | null>(null);
 
@@ -25,6 +27,7 @@ export function ReportModal({ open, targetType, targetId, label, onClose }: Repo
     onSuccess: () => {
       setReason('');
       setError(null);
+      toast('Report submitted for moderation');
       onClose();
     },
     onError: (err) => setError(getErrorMessage(err)),

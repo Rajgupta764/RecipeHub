@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Bookmark,
+  CalendarPlus,
   Camera,
   Check,
   ChevronLeft,
@@ -9,7 +10,6 @@ import {
   Flag,
   Heart,
   Link2,
-  ListPlus,
   Share2,
   Timer,
   Utensils,
@@ -25,17 +25,15 @@ import { RatingStars } from '../../components/ui/RatingStars';
 import { ReportModal } from '../../components/ui/ReportModal';
 import { Skeleton } from '../../components/ui/Skeleton';
 import { SmartImage } from '../../components/ui/SmartImage';
+import { formatIngredientLine } from '../../lib/quantity';
 import { fetchRecipe } from '../../lib/recipes';
 import { favoriteRecipe, likeRecipe, unfavoriteRecipe, unlikeRecipe } from '../../lib/social';
+import { AddToPlannerModal } from './AddToPlannerModal';
 import { AttemptsSection } from './AttemptsSection';
 import { ReviewsSection } from './ReviewsSection';
 
-function scaleQuantity(quantity: number, factor: number): string {
-  const scaled = quantity * factor;
-  if (Number.isInteger(scaled)) return String(scaled);
-  const rounded = Math.round(scaled * 10) / 10;
-  return String(rounded);
-}
+const MIN_SERVINGS = 1;
+const MAX_SERVINGS = 12;
 
 function initials(name: string): string {
   return name
@@ -56,6 +54,7 @@ export function RecipeDetailPage() {
   const [copied, setCopied] = useState(false);
   const [attemptOpen, setAttemptOpen] = useState(false);
   const [reportOpen, setReportOpen] = useState(false);
+  const [plannerOpen, setPlannerOpen] = useState(false);
 
   const detailQuery = useQuery({
     queryKey: ['recipe', slug],
@@ -224,14 +223,14 @@ export function RecipeDetailPage() {
 
       {/* Header block */}
       <header className="mt-8 max-w-3xl">
-        <p className="eyebrow">
-          {recipe.category.name} · {recipe.cuisine.name}
-          {recipe.isVeg && (
-            <span className="ml-2 inline-flex items-center gap-1 text-veg">
-              <Leaf className="h-3 w-3" aria-hidden /> Veg
-            </span>
-          )}
-        </p>
+          <p className="eyebrow">
+            {recipe.category.name} · {recipe.cuisine.name} · Serves {baseServings}
+            {recipe.isVeg && (
+              <span className="ml-2 inline-flex items-center gap-1 text-veg">
+                <Leaf className="h-3 w-3" aria-hidden /> Veg
+              </span>
+            )}
+          </p>
         <h1 className="mt-3 font-heading text-4xl font-semibold leading-tight text-ink-deep lg:text-5xl">
           {recipe.title}
         </h1>
@@ -298,24 +297,24 @@ export function RecipeDetailPage() {
           </span>
           <span className="flex items-center gap-2">
             <Utensils className="h-4 w-4 text-accent-green" aria-hidden />
-            Servings
+            Serves <strong>{currentServings}</strong>
           </span>
           <span className="flex items-center gap-1 rounded-full border border-forest/10 bg-card px-1 py-0.5">
             <button
               type="button"
-              aria-label="Fewer servings"
-              disabled={currentServings <= 1}
-              onClick={() => setServings(Math.max(1, currentServings - 1))}
+              aria-label="Decrease servings"
+              disabled={currentServings <= MIN_SERVINGS}
+              onClick={() => setServings(Math.max(MIN_SERVINGS, currentServings - 1))}
               className="cursor-pointer rounded-full p-1 text-ink-deep hover:bg-tint disabled:cursor-not-allowed disabled:opacity-40"
             >
               <ChevronLeft className="h-4 w-4" aria-hidden />
             </button>
-            <strong className="min-w-6 text-center">{currentServings}</strong>
+            <strong className="min-w-6 text-center tabular-nums">{currentServings}</strong>
             <button
               type="button"
-              aria-label="More servings"
-              disabled={currentServings >= 50}
-              onClick={() => setServings(Math.min(50, currentServings + 1))}
+              aria-label="Increase servings"
+              disabled={currentServings >= MAX_SERVINGS}
+              onClick={() => setServings(Math.min(MAX_SERVINGS, currentServings + 1))}
               className="cursor-pointer rounded-full p-1 text-ink-deep hover:bg-tint disabled:cursor-not-allowed disabled:opacity-40"
             >
               <ChevronRight className="h-4 w-4" aria-hidden />
@@ -327,7 +326,7 @@ export function RecipeDetailPage() {
               onClick={() => setServings(null)}
               className="cursor-pointer text-xs font-semibold text-accent-green hover:underline"
             >
-              Reset to {baseServings}
+              Reset to original ({baseServings})
             </button>
           )}
         </div>
@@ -343,7 +342,14 @@ export function RecipeDetailPage() {
               <span className="text-sm text-muted-grey">for {currentServings} serving{currentServings === 1 ? '' : 's'}</span>
             </div>
             <ul className="mt-5 divide-y divide-forest/10">
-              {recipe.ingredients.map((row, index) => (
+              {recipe.ingredients.map((row, index) => {
+                const line = formatIngredientLine({
+                  name: row.name,
+                  quantity: row.quantity * factor,
+                  unit: row.unit,
+                  isStaple: row.isStaple,
+                });
+                return (
                 <li key={row.id}>
                   <label className="flex cursor-pointer items-center gap-3 py-3">
                     <input
@@ -357,13 +363,7 @@ export function RecipeDetailPage() {
                         checked.has(index) ? 'text-muted-grey line-through' : 'text-ink-deep'
                       }`}
                     >
-                      <strong className="font-semibold">
-                        {scaleQuantity(row.quantity, factor)}
-                        {row.unit !== 'to-taste' && (
-                          <span className="font-normal text-muted-grey"> {row.unit}</span>
-                        )}
-                      </strong>{' '}
-                      {row.name}
+                      <strong className="font-semibold">{line.amount}</strong> {line.name}
                       {row.isOptional && (
                         <span className="ml-1 text-xs text-muted-grey">(optional)</span>
                       )}
@@ -376,7 +376,8 @@ export function RecipeDetailPage() {
                     />
                   </label>
                 </li>
-              ))}
+                );
+              })}
             </ul>
           </section>
 
@@ -448,12 +449,27 @@ export function RecipeDetailPage() {
             </Button>
           </div>
 
-          <Button variant="outline" className="w-full" disabled>
-            <ListPlus className="h-4 w-4" aria-hidden /> Add to grocery list
+          <Button
+            variant="primary"
+            className="w-full"
+            onClick={guard(() => setPlannerOpen(true))}
+          >
+            <CalendarPlus className="h-4 w-4" aria-hidden /> Add to planner
           </Button>
-          <p className="text-center text-xs text-muted-grey">Grocery lists arrive with Meal Planner.</p>
+          <p className="text-center text-xs text-muted-grey">
+            Picks this recipe&rsquo;s {currentServings} serving{currentServings === 1 ? '' : 's'} —
+            you can adjust before adding.
+          </p>
         </aside>
       </div>
+
+      {plannerOpen && (
+        <AddToPlannerModal
+          recipe={recipe}
+          initialServings={currentServings}
+          onClose={() => setPlannerOpen(false)}
+        />
+      )}
 
       {/* Reviews + comments (FEATURES D1–D3) */}
       <ReviewsSection recipe={recipe} />

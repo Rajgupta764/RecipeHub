@@ -4,15 +4,21 @@ interface TestimonialCardProps {
   quote: string;
   name: string;
   role: string;
-  avatarUrl?: string;
+  avatarUrl?: string | null;
+  stars?: number;
 }
 
-export function TestimonialCard({ quote, name, role, avatarUrl }: TestimonialCardProps) {
+export function TestimonialCard({ quote, name, role, avatarUrl, stars = 5 }: TestimonialCardProps) {
+  const filled = Math.min(Math.max(Math.round(stars), 1), 5);
   return (
     <figure className="flex h-full flex-col rounded-card border border-forest/10 bg-card p-6 shadow-soft">
-      <div className="flex gap-0.5" aria-label="5 out of 5 stars">
+      <div className="flex gap-0.5" aria-label={`${filled} out of 5 stars`}>
         {Array.from({ length: 5 }, (_, i) => (
-          <Star key={i} className="h-4 w-4 fill-accent-green text-accent-green" aria-hidden />
+          <Star
+            key={i}
+            className={`h-4 w-4 ${i < filled ? 'fill-accent-green text-accent-green' : 'text-forest/20'}`}
+            aria-hidden
+          />
         ))}
       </div>
       <blockquote className="mt-4 flex-1 text-sm leading-relaxed text-ink">“{quote}”</blockquote>

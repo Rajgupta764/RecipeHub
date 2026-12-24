@@ -7,6 +7,7 @@ import {
 } from '@nestjs/common';
 import type { Prisma } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { ReviewsService } from '../reviews/reviews.service.js';
 import { clampLimit, clampPage, mapSummary, SUMMARY_SELECT } from '../recipes/recipes.service.js';
 import type { Page, RecipeSummary, SummaryRow } from '../recipes/recipes.service.js';
 import type { CreateCommentDto, UpdateCommentDto } from './dto/create-comment.dto.js';
@@ -87,7 +88,10 @@ function mapComment(
 
 @Injectable()
 export class SocialService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly reviews?: ReviewsService,
+  ) {}
 
   // ------------------------------------------------------------- visibility
   /** Recipe must exist and be visible to the viewer (private → 404 for others). */
@@ -483,18 +487,26 @@ export class SocialService {
 
   // ---------------------------------------------------------------- reports
   async createReport(userId: string, dto: CreateReportDto): Promise<{ reported: true }> {
+    let reviewDishId: string | null = null;
     if (dto.targetType === 'RECIPE') {
       const recipe = await this.prisma.recipe.findFirst({
         where: { id: dto.targetId, deletedAt: null },
         select: { id: true },
       });
       if (!recipe) throw new NotFoundException('Recipe not found');
-    } else {
+    } else if (dto.targetType === 'COMMENT') {
       const comment = await this.prisma.comment.findUnique({
         where: { id: dto.targetId },
         select: { id: true },
       });
       if (!comment) throw new NotFoundException('Comment not found');
+    } else {
+      const review = await this.prisma.dishReview.findUnique({
+        where: { id: dto.targetId },
+        select: { id: true, dishId: true },
+      });
+      if (!review) throw new NotFoundException('Dish review not found');
+      reviewDishId = review.dishId;
     }
     try {
       await this.prisma.report.create({
@@ -506,6 +518,7 @@ export class SocialService {
       }
       throw error;
     }
+    if (reviewDishId) await this.reviews?.refreshDishFlag(reviewDishId);
     return { reported: true };
   }
 

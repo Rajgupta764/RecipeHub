@@ -7,6 +7,7 @@ import {
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { User } from '../auth/auth-types.js';
 import type { PrismaService } from '../prisma/prisma.service.js';
+import type { ReviewsService } from '../reviews/reviews.service.js';
 import { SocialService } from './social.service.js';
 
 const me = { id: 'user_me' } as User;
@@ -62,6 +63,7 @@ describe('SocialService', () => {
     follow: { findMany: ReturnType<typeof vi.fn> };
     user: { findUnique: ReturnType<typeof vi.fn> };
     report: { create: ReturnType<typeof vi.fn> };
+    dishReview: { findUnique: ReturnType<typeof vi.fn> };
   };
 
   beforeEach(() => {
@@ -78,6 +80,7 @@ describe('SocialService', () => {
       follow: { findMany: vi.fn().mockResolvedValue([]) },
       user: { findUnique: vi.fn().mockResolvedValue({ username: 'me' }) },
       report: { create: vi.fn() },
+      dishReview: { findUnique: vi.fn() },
       $queryRawUnsafe: vi.fn().mockResolvedValue([]),
       $transaction: vi.fn(async (cb: (t: unknown) => Promise<unknown>) => cb(tx)),
     };
@@ -269,6 +272,26 @@ describe('SocialService', () => {
       await expect(
         service.createReport(me.id, { targetType: 'RECIPE', targetId: 'rec_1', reason: 'spam' }),
       ).resolves.toEqual({ reported: true });
+    });
+
+    it('404s an unknown dish review report target', async () => {
+      prisma.dishReview.findUnique.mockResolvedValue(null);
+      await expect(
+        service.createReport(me.id, { targetType: 'DISH_REVIEW', targetId: 'missing', reason: 'fake' }),
+      ).rejects.toBeInstanceOf(NotFoundException);
+    });
+
+    it('refreshes a dish quality flag after reporting its review', async () => {
+      const reviews = { refreshDishFlag: vi.fn().mockResolvedValue(undefined) };
+      const withReviews = new SocialService(
+        prisma as unknown as PrismaService,
+        reviews as unknown as ReviewsService,
+      );
+      prisma.dishReview.findUnique.mockResolvedValue({ id: 'rev_1', dishId: 'dish_1' });
+      await expect(
+        withReviews.createReport(me.id, { targetType: 'DISH_REVIEW', targetId: 'rev_1', reason: 'fake' }),
+      ).resolves.toEqual({ reported: true });
+      expect(reviews.refreshDishFlag).toHaveBeenCalledWith('dish_1');
     });
   });
 

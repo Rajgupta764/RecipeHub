@@ -7,6 +7,22 @@ import {
 import type { Prisma } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 
+/** A refresh response lost to a page unload/reload (F5, HMR, tab close) leaves
+ *  the browser holding a spent cookie; replaying it would revoke the whole
+ *  family and sign every tab out. Within this window a spent token may still
+ *  rotate (OAuth reuse-interval); past it, reuse is theft and revokes as before.
+ *  `REFRESH_REUSE_GRACE_MS=0` restores strict single-use (tests use this). */
+const DEFAULT_REUSE_GRACE_MS = 30_000;
+
+function reuseGraceMs(): number {
+  const raw = process.env.REFRESH_REUSE_GRACE_MS;
+  if (raw !== undefined && raw !== '') {
+    const n = Number(raw);
+    if (Number.isFinite(n) && n >= 0) return n;
+  }
+  return process.env.NODE_ENV === 'test' ? 0 : DEFAULT_REUSE_GRACE_MS;
+}
+
 /**
  * RefreshTokenStore on PostgreSQL via Prisma.
  *
@@ -18,11 +34,18 @@ import { PrismaService } from '../prisma/prisma.service.js';
  */
 @Injectable()
 export class PrismaAuthStore implements RefreshTokenStore {
+  private readonly graceMs: number;
+
   constructor(
     private readonly prisma: PrismaService,
     storage: AuthenticationStorage,
   ) {
     storage.registerSource({ refreshTokens: this });
+    this.graceMs = reuseGraceMs();
+  }
+
+  private withinGrace(usedAt: Date): boolean {
+    return this.graceMs > 0 && Date.now() - usedAt.getTime() < this.graceMs;
   }
 
   async getRefreshToken(id: string): Promise<RefreshTokenRecord | undefined> {
@@ -36,7 +59,10 @@ export class PrismaAuthStore implements RefreshTokenStore {
       expiresAt: row.expiresAt,
       familyExpiresAt: row.familyExpiresAt,
     };
-    if (row.usedAt) record.usedAt = row.usedAt;
+    // Within the grace window present the token as unspent so TokenService
+    // rotates it again (markRefreshTokenUsed grants the spend below) instead
+    // of treating the replay as theft and revoking the family.
+    if (row.usedAt && !this.withinGrace(row.usedAt)) record.usedAt = row.usedAt;
     if (row.claims !== null && row.claims !== undefined) {
       record.claims = row.claims as Record<string, unknown>;
     }
@@ -71,7 +97,20 @@ export class PrismaAuthStore implements RefreshTokenStore {
       where: { id, usedAt: null },
       data: { usedAt: at },
     });
-    return updated.count === 1;
+    if (updated.count === 1) return true;
+    if (this.graceMs <= 0) return false;
+    // Grace retry: the previous presentation was most likely a response the
+    // browser never received (unload mid-refresh) — let it rotate again.
+    // A replay older than the window matches nothing and still revokes.
+    const grace = await this.prisma.refreshToken.updateMany({
+      where: {
+        id,
+        usedAt: { gte: new Date(at.getTime() - this.graceMs) },
+        revoked: false,
+      },
+      data: { usedAt: at },
+    });
+    return grace.count === 1;
   }
 
   async revokeRefreshTokenFamily(familyId: string): Promise<void> {

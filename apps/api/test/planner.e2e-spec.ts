@@ -16,7 +16,7 @@ interface EntryShape {
   recipeId: string;
   servings: number;
   completed: boolean;
-  recipe: { id: string; title: string; slug: string };
+  recipe: { id: string; title: string; slug: string; category: { name: string; slug: string } };
 }
 
 interface ItemShape {
@@ -605,5 +605,195 @@ describe('Planner (e2e)', () => {
         .set(asActor())
         .expect(403);
     });
+  });
+
+  // ------------------------------------------------- C: slot isolation + picker
+  describe('C — planner slot isolation & picker categories', () => {
+    const ISO_WEEK = '2027-01-04';
+    const ISO_TUE = '2027-01-05';
+    let isoPlanId = '';
+
+    beforeAll(async () => {
+      const res = await request(app.getHttpServer())
+        .post('/api/v1/meal-plans')
+        .set(asActor())
+        .send({ weekStart: ISO_WEEK })
+        .expect(201);
+      isoPlanId = res.body.id as string;
+    });
+
+    it('keeps breakfast, lunch and dinner on the same day independent (FR-5.3)', async () => {
+      const save = (slot: string, recipeId: string) =>
+        request(app.getHttpServer())
+          .put(`/api/v1/meal-plans/${isoPlanId}/entries`)
+          .set(asActor())
+          .send({ date: ISO_TUE, slot, recipeId, servings: 2 })
+          .expect(200);
+
+      await save('BREAKFAST', recipeA);
+      await save('LUNCH', recipeB);
+      await save('DINNER', recipeA);
+
+      const res = await request(app.getHttpServer())
+        .get(`/api/v1/meal-plans?weekStart=${ISO_WEEK}`)
+        .set(asActor())
+        .expect(200);
+      const tue = (res.body.entries as EntryShape[]).filter((entry) => entry.date === ISO_TUE);
+      expect(tue).toHaveLength(3);
+      expect(tue.find((entry) => entry.slot === 'BREAKFAST')?.recipeId).toBe(recipeA);
+      expect(tue.find((entry) => entry.slot === 'LUNCH')?.recipeId).toBe(recipeB);
+      expect(tue.find((entry) => entry.slot === 'DINNER')?.recipeId).toBe(recipeA);
+
+      // Replacing lunch with another recipe must not touch breakfast or dinner.
+      await save('LUNCH', recipeA);
+      const after = await request(app.getHttpServer())
+        .get(`/api/v1/meal-plans?weekStart=${ISO_WEEK}`)
+        .set(asActor())
+        .expect(200);
+      const tueAfter = (after.body.entries as EntryShape[]).filter((entry) => entry.date === ISO_TUE);
+      expect(tueAfter).toHaveLength(3);
+      expect(tueAfter.find((entry) => entry.slot === 'BREAKFAST')?.id).toBe(
+        tue.find((entry) => entry.slot === 'BREAKFAST')?.id,
+      );
+      expect(tueAfter.find((entry) => entry.slot === 'DINNER')?.id).toBe(
+        tue.find((entry) => entry.slot === 'DINNER')?.id,
+      );
+      expect(tueAfter.find((entry) => entry.slot === 'LUNCH')?.recipeId).toBe(recipeA);
+    });
+
+    it('returns each entry recipe category so the picker can follow the slot', async () => {
+      const res = await request(app.getHttpServer())
+        .get(`/api/v1/meal-plans?weekStart=${ISO_WEEK}`)
+        .set(asActor())
+        .expect(200);
+      for (const entry of res.body.entries as EntryShape[]) {
+        expect(entry.recipe.category).toMatchObject({
+          name: expect.any(String),
+          slug: expect.any(String),
+        });
+      }
+    });
+
+    it('GET /search?category=breakfast only returns breakfast recipes (show-all toggle off)', async () => {
+      const res = await request(app.getHttpServer())
+        .get('/api/v1/search?category=breakfast&limit=20')
+        .expect(200);
+      expect(res.body.items.length).toBeGreaterThan(0);
+      for (const item of res.body.items as { category: { slug: string } }[]) {
+        expect(item.category.slug).toBe('breakfast');
+      }
+      expect(res.body.meta.total).toBeGreaterThanOrEqual(res.body.items.length);
+    });
+
+    it('category filter still applies when searching with q', async () => {
+      const res = await request(app.getHttpServer())
+        .get('/api/v1/search?q=paneer&category=dinner&limit=20')
+        .expect(200);
+      expect(res.body.items.length).toBeGreaterThan(0);
+      const items = res.body.items as { title: string; category: { slug: string } }[];
+      for (const item of items) {
+        expect(item.category.slug).toBe('dinner');
+      }
+      // Search also matches ingredient names (e.g. Malai Kofta uses paneer), so
+      // assert at least one result is a paneer-titled dinner rather than all.
+      expect(items.some((item) => item.title.toLowerCase().includes('paneer'))).toBe(true);
+    });
+
+    it('unfiltered search mixes categories ("Show all recipes")', async () => {
+      const res = await request(app.getHttpServer()).get('/api/v1/search?limit=20').expect(200);
+      const categories = new Set(
+        (res.body.items as { category: { slug: string } }[]).map((item) => item.category.slug),
+      );
+      expect(categories.size).toBeGreaterThan(1);
+    });
+  });
+
+  // ------------------------------------------------- seeded demo plan variety
+  describe('C — seeded demo plans are varied and slot-correct', () => {
+    const SLOT_CATEGORY: Record<string, string> = {
+      BREAKFAST: 'breakfast',
+      LUNCH: 'lunch',
+      DINNER: 'dinner',
+    };
+
+    async function demoEntries(username: string): Promise<EntryShape[]> {
+      // rajgupta is the pre-existing primary demo account (not created by
+      // seed.mjs), so its password is not managed by the seed — read its seeded
+      // plan straight from the database. Seed-managed cooks go through the API.
+      if (username === 'rajgupta') {
+        const prisma = app.get(PrismaService);
+        const user = await prisma.user.findUniqueOrThrow({
+          where: { username },
+          select: { id: true },
+        });
+        const plan = await prisma.mealPlan.findFirst({
+          where: { userId: user.id },
+          orderBy: { weekStart: 'desc' },
+        });
+        expect(plan).not.toBeNull();
+        const entries = await prisma.mealEntry.findMany({
+          where: { mealPlanId: plan!.id },
+          include: {
+            recipe: {
+              select: {
+                id: true,
+                title: true,
+                slug: true,
+                category: { select: { name: true, slug: true } },
+              },
+            },
+          },
+        });
+        return entries.map((entry) => ({
+          id: entry.id,
+          date: entry.date.toISOString().slice(0, 10),
+          slot: entry.slot,
+          recipeId: entry.recipeId,
+          servings: entry.servings,
+          completed: entry.completed,
+          recipe: entry.recipe,
+        }));
+      }
+      const login = await request(app.getHttpServer())
+        .post('/api/v1/auth/login')
+        .send({ emailOrUsername: username, password: 'Demo1234!' })
+        .expect(200);
+      const token = login.body.accessToken as string;
+      const history = await request(app.getHttpServer())
+        .get('/api/v1/meal-plans')
+        .set('Authorization', `Bearer ${token}`)
+        .expect(200);
+      expect(history.body.items.length).toBeGreaterThan(0);
+      const weekStart = history.body.items[0].weekStart as string;
+      const plan = await request(app.getHttpServer())
+        .get(`/api/v1/meal-plans?weekStart=${weekStart}`)
+        .set('Authorization', `Bearer ${token}`)
+        .expect(200);
+      return plan.body.entries as EntryShape[];
+    }
+
+    for (const username of ['rajgupta', 'demo_chef', 'demo_baker', 'demo_grill']) {
+      it(`${username} has a full, varied week with slot-appropriate categories`, async () => {
+        const entries = await demoEntries(username);
+        expect(entries.length).toBeGreaterThanOrEqual(21);
+
+        const days = new Set(entries.map((entry) => entry.date));
+        expect(days.size).toBe(7);
+        for (const day of days) {
+          const slots = entries.filter((entry) => entry.date === day).map((entry) => entry.slot);
+          expect(new Set(slots)).toEqual(new Set(['BREAKFAST', 'LUNCH', 'DINNER']));
+          expect(slots).toHaveLength(3);
+        }
+
+        for (const entry of entries) {
+          expect(entry.recipe.category.slug).toBe(SLOT_CATEGORY[entry.slot]);
+          expect(entry.servings).toBeGreaterThanOrEqual(1);
+        }
+
+        // No dish repeats across the whole week (so never on adjacent days either).
+        const recipeIds = entries.map((entry) => entry.recipeId);
+        expect(new Set(recipeIds).size).toBe(recipeIds.length);
+      });
+    }
   });
 });

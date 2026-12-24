@@ -33,6 +33,7 @@ Docs ──► Scaffold ──► Auth ──► Recipes ──► Search ──
 | **6** | Meal planner + grocery | 3 (+5 ideal) | 1–1.5 weeks | Weekly grid + generated shopping list |
 | **7** | Polish, seed, test, deploy | 2–6 | 1 week | Viva-ready demo on public URL |
 | **8** | Advanced / AI (optional) | 7 | as time allows | One standout feature (H4 or H1 recommended) |
+| **9** | Cloud Kitchen Marketplace (leader feedback) | 7 | 1 week | Browse kitchens → cart → place order → track status end-to-end |
 
 **Total core (P0–P7): ~8–10 weeks.**
 
@@ -173,7 +174,7 @@ Docs ──► Scaffold ──► Auth ──► Recipes ──► Search ──
 | 6.5 | Grocery generation service: scale by servings → group → unit-merge map → transactional replace | F1–F2, FR-6.1–6.2, 6.6 | ✅ `grocery/unit-merge.ts` (families mass/volume/us/count/free), friendly display (kg/l/cup/tbsp/tsp), MANUAL rows kept, origins computed at read time |
 | 6.6 | Item check/uncheck, manual add/remove (preserve MANUAL on regen) | F3, FR-6.3–6.5 | ✅ `PATCH /grocery-items/:id`, manual add/delete, `GET ?weekStart=` `404` when not generated |
 | 6.7 | Unit tests: unit merge (500g+500g→1kg), incompatible units stay split, serving scaling math | NFR-9 | ✅ 16 new unit (`week.spec.ts`, `unit-merge.spec.ts` — 87 total) + 26 planner e2e (91 total) |
-| 6.8 | Frontend: week grid (7×3), recipe picker modal (click-to-add), servings control, complete checkbox; grocery checklist with progress bar — per [DESIGN.md §5.5](DESIGN.md); DnD = P8 only | E, F UI | ✅ `PlannerPage` (desktop grid + mobile day cards), `RecipePicker` (Search\|Favorites), servings stepper, grocery sidebar w/ terracotta progress bar, `lib/planner.ts` |
+| 6.8 | Frontend: week grid (7×3), recipe picker modal (click-to-add), servings control, complete checkbox; grocery checklist with progress bar — per [DESIGN.md §5.5](DESIGN.md); DnD = P8 only | E, F UI | ✅ `PlannerPage` (desktop grid + mobile day cards), `RecipePicker` (Search\|Favorites), grocery sidebar w/ terracotta progress bar, `lib/planner.ts` — *later ROUND 2 redesign (Dec 2026): 96px cells + meal-label column, stepper removed (display-only), origins → tooltip, grocery card rebuilt with grouped categories/exports/clear, nutrition summary bar* |
 
 **DoD:** plan 3 days of meals → generate list → quantities correct (verified by hand) → checks persist → regenerate keeps manual items.
 
@@ -185,15 +186,17 @@ Docs ──► Scaffold ──► Auth ──► Recipes ──► Search ──
 
 | # | Task | Notes |
 |---|---|---|
-| 7.1 | Full seed script (SCHEMA §9 counts) | required for demo/viva |
-| 7.2 | Home feed + empty states + loading skeletons | |
-| 7.3 | Error handling pass: 401 interceptor, toast notifications, 404 pages | NFR-10 |
-| 7.4 | Responsive pass at 375px / 768px / 1440px | NFR-6–7 |
-| 7.4b | **Design QA pass** — run full [DESIGN.md §11 checklist](DESIGN.md): token-only colors, font pairing, 8px spacing, radius band, states, contrast, hover/focus | binding design contract |
-| 7.5 | Global throttler, security review (ownership on every mutation) | NFR-3 |
-| 7.6 | Backend coverage ≥ 60% on services; fix gaps | NFR-9 |
-| 7.7 | Deploy: API (Render) + web (Vercel) + managed Postgres; run migrations on deploy | TECH §10 |
-| 7.8 | Demo rehearsal using FEATURES.md demo script (9 steps) | acceptance SRS §9 |
+| 7.1 | Full seed script (SCHEMA §9 counts) | ✅ **done** — idempotent (recipe upsert, demo-user upsert, demo ratings pinned `2026-01-01`), root `pnpm seed` |
+| 7.2 | Home feed + empty states + loading skeletons | ✅ **done** — HomePage sections, `Skeleton`s, empty-state copy, testimonials row (D9) |
+| 7.3 | Error handling pass: 401 interceptor, toast notifications, 404 pages | ✅ **done** — NFR-10 (`Toast`, `NotFoundPage`, session-expired flow) |
+| 7.4 | Responsive pass at 375px / 768px / 1440px | 🔄 planner/search/responsive classes live; full three-breakpoint sweep unverified |
+| 7.4b | **Design QA pass** — run full [DESIGN.md §11 checklist](DESIGN.md): token-only colors, font pairing, 8px spacing, radius band, states, contrast, hover/focus | 🔄 ROUND 2 planner pass done; full checklist sweep open |
+| 7.5 | Global throttler, security review (ownership on every mutation) | ✅ **done** — global 100/min, auth 10/min, refresh 30/min; ownership 403s covered in phase gates |
+| 7.6 | Backend coverage ≥ 60% on services; fix gaps | 🔄 159 unit (136 API + 23 web) + 144 e2e green; coverage % not yet measured vs 60% target |
+| 7.7 | Deploy: API (Render) + web (Vercel) + managed Postgres; run migrations on deploy | ⬜ open — TECH §10 |
+| 7.8 | Demo rehearsal using FEATURES.md demo script (11 steps) | ⬜ open — acceptance SRS §9 |
+| 7.9 | **AI Kitchen Assistant** (leader feedback, FEATURES C6 / SRS FR-8) | ✅ **done** — `POST /ai/kitchen` (Gemini via `@nestjs/ai` + deterministic fallback), `/ai` page, hero/search/nav entry points |
+| 7.10 | **Curated Indian collection + quantity/planner fixes** (Dec 2026) | ✅ **done** — 75 Indian dishes (25 breakfast / 25 lunch / 25 dinner) with licensed Wikimedia Commons covers + `docs/IMAGE_CREDITS.md`; 1–12 servings & shared `formatQuantity` helper; slot-category-filtered planner picker + varied 21-dish seeded demo plans + seeded social activity; gate 144 unit + 125 e2e green |
 
 **DoD:** fresh clone → `docker compose up && pnpm install && pnpm seed && pnpm dev` works; public URL live; demo script runs end-to-end without console errors.
 
@@ -216,6 +219,27 @@ Docs ──► Scaffold ──► Auth ──► Recipes ──► Search ──
 
 ---
 
+### Phase 9 — Cloud Kitchen Marketplace *(leader feedback, 2-week push — Week B)* ✅
+
+**Goal:** make the site feel as alive as Zomato — order real food from seeded cloud kitchens.
+
+| # | Task | Notes | Status |
+|---|---|---|---|
+| 9.1 | Schema: `Kitchen`, `Dish`, `Order`, `OrderItem` + `OrderStatus` enum, migration, seed 2 kitchens (`demo_chef`, `demo_baker`) | SCHEMA §4.21–4.24 | ✅ done — migration `20261219073000_cloud_kitchen` applied via `migrate deploy` (no data loss); seed 2 kitchens / 11 dishes / 1 sample order (`seed_order_1`, PREPARING, ₹372) |
+| 9.2 | `order-state.ts` pure transition machine + `kitchens/` module (list/detail/menu, `mine`) | FR-9.1–9.2 | ✅ done — `GET /kitchens`, `GET /kitchens/mine`, `GET /kitchens/:slug`; 8 unit tests in `order-state.spec.ts`; dish CRUD shipped in 9.7 (cut ③ not taken) |
+| 9.3 | `orders/` module: place order (COD, snapshots), status transitions, owner + customer views | FR-9.3–9.9 | ✅ done — `POST /orders`, `GET /orders`, `GET /orders/:id`, `PATCH /orders/:id/status`, `GET /kitchen/orders`; guarded transitions + `ADMIN` actor (9.7 + admin moderation 9.9); 38 e2e in `marketplace.e2e-spec.ts` incl. reviews/moderation |
+| 9.4 | Web: `/kitchens` browse, `/kitchens/:slug` menu + cart, COD checkout, `/orders` list, `/orders/:id` status stepper (10 s polling) | DESIGN §5.8 | ✅ done — `KitchensPage`, `KitchenDetailPage` (category-grouped menu, sticky cart, `CheckoutModal` structured address, `key={slug}` remount), `OrdersPage` (15 s), `OrderDetailPage` (6-node stepper + timestamps + timeline, 10 s stops at terminal); home "Cloud kitchens" section, NavBar pill, account menu entries |
+| 9.5 | Web: `/kitchen` owner dashboard (my kitchens, incoming orders, advance status) | FR-9.9 | ✅ done — `KitchenDashboardPage` (10 s polling, role-aware status buttons, open/close kitchen toggle, `DishManager` menu editor, non-owner empty state) |
+| 9.6 | Tests + docs (SRS/FEATURES/SCHEMA/DESIGN/ROADMAP/README) + full gate | — | ✅ done — SRS FR-9, FEATURES Group M + demo steps, SCHEMA §4.21–4.27, DESIGN §5.8/§5.9/§6/§8, TECH_STACK, README; gate green: lint, typecheck, 159 unit (136 API + 23 web), 144 e2e (9 files); live DB intact |
+| 9.7 | Marketplace end-to-end upgrade ("like Zomato"): structured + saved addresses, dish categories, dish CRUD + image upload, owner/admin menu management, admin panel, status timeline | DESIGN §5.8, FR-9 | ✅ done — migration `20261221000000_marketplace_addresses_admin` applied via `migrate deploy` (no reset); `/addresses` API + page; `CheckoutModal` saved-address picker; `PATCH /kitchens/:id` + dish CRUD + `POST …/dishes/image`; `AdminGuard` + `GET /admin/kitchens` + `GET /admin/orders` + `/admin` page; `demo_admin` seed; `OrderStatusEvent` history; `address.spec.ts` (7 web tests) + expanded marketplace e2e (38) + order-state (8) |
+| 9.8 | Self-service cloud kitchen onboarding: any signed-in user opens their own kitchen with a unique slug + cover upload; starts `PENDING` and closed; owner can prepare menu/profile and resubmit after rejection; admin approves/rejects | FR-9.13–9.14, DESIGN §5.8 | ✅ done — `POST /kitchens` + `POST /kitchens/image` (auth, DTO validation, unique slug generator); `OpenKitchenModal` wired into `/kitchen` empty state + "Open another kitchen" + edit/resubmit; `/kitchens` "Run a home kitchen?" CTA; moderation flow covered in marketplace e2e (38 total) |
+| 9.9 | Admin moderation, user management & analytics: kitchen approve/reject with notes, user list/search + role/ban controls, refresh-token revocation, summary stats | FR-9.12, FR-9.14–9.16, DESIGN §5.8 | ✅ done — migration `20261221010000_admin_moderation` (`KitchenStatus`, kitchen review fields, user ban fields) via `migrate deploy` (no reset); `reviewKitchen` + `GET/PATCH /admin/users` + role/ban guardrails + `GET /admin/stats`; ban blocks login/JWT/refresh; blocked ordering/opening for non-approved kitchens; `AdminDashboardPage` 6 cards + kitchen moderation + users search/role/ban; API 136 unit + 144 e2e (marketplace 38); docs updated |
+| 9.10 | Verified dish reviews, owner replies & moderation queue: delivered-order reviews, public dish ratings/recent reviews, owner reply/edit, admin hide/restore + `DISH_REVIEW` reports triage, automatic dish flagging | FR-9.17–9.21, DESIGN §5.9 | ✅ done — migrations `20261222090000_dish_reviews_moderation` + `20261222091000_dish_review_replies` applied via `migrate deploy`; `ReviewsModule` (`POST /orders/:orderId/reviews`, `PATCH /reviews/:reviewId/reply`), admin review/report endpoints, auto-flag refresh in reviews/social, UI on `/kitchens/:slug`, `/orders/:id`, `/kitchen`, `/admin`; 159 unit + 144 e2e (marketplace 38); docs updated |
+
+**Cut list if behind schedule:** ① owner dashboard → read-only orders *(not needed — shipped)*, ② order polling → manual refresh *(not needed — shipped)*, ③ kitchen/dish create-edit endpoints → seed-only kitchens *(not taken — shipped in 9.7)*, ④ "AI why" line → template text *(unchanged from Phase 7)*, ⑤ AI cache/usage logging *(unchanged)*. Self-service kitchen onboarding was added after 9.7 (9.8), followed by admin moderation/user management/stats (9.9).
+
+---
+
 ## 4. Week-by-Week Schedule (8-week core plan)
 
 | Week | Focus | Exit checkpoint |
@@ -230,7 +254,8 @@ Docs ──► Scaffold ──► Auth ──► Recipes ──► Search ──
 | 8 | P7 polish + seed + tests + deploy | viva-ready |
 
 **10-week stretch:** add 1 buffer week after Week 5 (search quality) and Week 8 (deploy issues).  
-**12-week stretch:** Weeks 9–10 = P7 polish + one P8 feature (H4 + H1).
+**12-week stretch:** Weeks 9–10 = P7 polish + one P8 feature (H4 + H1).  
+**Dec 2026 leader-feedback push (2 weeks):** Week A = AI Kitchen Assistant (7.9 / C6) ✅ · Week B = Cloud Kitchen Marketplace (P9) ✅.
 
 ---
 
@@ -292,11 +317,14 @@ A phase is "done" when:
 | 4 — Smart ingredient search | ✅ complete (DoD 36/36, gate green, Commit 5) |
 | 5 — Social Features | ✅ complete (DoD 31/31, gate green, Commit 6) |
 | 6 — Meal Planner + Grocery List | ✅ complete (DoD 39/39, gate green, Commit 7) |
+| Post-P6 hardening (Dec 2026) | ✅ refresh reuse-grace + client single-flight, rate-limit tiers, testimonials feed (D9), planner/grocery ROUND 2 redesign, idempotent seed, 95 unit + 92 e2e gate |
+| 7 — Polish, Seed, Test, Deploy | 🔄 in progress — 7.1/7.2/7.3/7.5/7.9/7.10 ✅, 7.4/7.4b/7.6 🔄, 7.7/7.8 ⬜ |
+| 9 — Cloud Kitchen Marketplace (leader feedback) | ✅ complete — 9.1–9.10 (schema + seed, `kitchens/` + `orders/` + `addresses/` + `admin/` + `reviews/` API, structured addresses + address book, category menus, dish CRUD + upload, self-service kitchen onboarding with admin approval, admin moderation + user management + stats, verified dish reviews/owner replies/auto-flags + reports queue, status timeline, customer/owner/admin web flows, docs, full gate 159 unit + 144 e2e) |
 
-**Next up (Phase 7 — Polish, Seed, Test, Deploy):**
-1. Full seed script (SCHEMA §9 counts) + home feed/empty states/loading skeletons.
-2. Error-handling pass (401 interceptor, toasts, 404 pages), responsive pass at 375/768/1440, DESIGN §11 QA checklist.
-3. Backend coverage ≥ 60%, security review, deploy (Render + Vercel + managed Postgres), demo rehearsal.
+**Next up:**
+1. Leader-feedback pushes are complete: Week A AI Kitchen Assistant (7.9 / C6) ✅, Week B Cloud Kitchen Marketplace (9.1–9.10 incl. Zomato-like upgrade, self-service onboarding + approval, admin moderation/users/stats, verified dish reviews/replies/moderation) ✅, and the curated Indian collection + quantity/planner fixes (7.10) ✅.
+2. Still open from Phase 7: coverage measurement (7.6), responsive/DESIGN §11 sweeps (7.4/7.4b), deploy (7.7), demo rehearsal (7.8).
+3. Optional Phase 8 features (H4 cooking mode, H1 AI generator) only if time allows before the viva.
 
 ---
 

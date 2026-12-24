@@ -187,7 +187,7 @@ export class SearchService {
       rows = await this.prisma.$queryRaw<SummaryRow[]>(Prisma.sql`
         ${Prisma.raw(SUMMARY_SELECT)}
         WHERE ${Prisma.join([...base, fts], ' AND ')}
-        ORDER BY ${rank} DESC, r.created_at DESC
+        ORDER BY ${rank} DESC, r.created_at DESC, r.title ASC
         LIMIT ${limit} OFFSET ${offset}`);
 
       if (rows.length === 0 && q.length >= 3) {
@@ -200,14 +200,14 @@ export class SearchService {
             ],
             ' AND ',
           )}
-          ORDER BY similarity(r.title, ${q}) DESC, r.created_at DESC
+          ORDER BY similarity(r.title, ${q}) DESC, r.created_at DESC, r.title ASC
           LIMIT ${limit} OFFSET ${offset}`);
       }
     } else {
       rows = await this.prisma.$queryRaw<SummaryRow[]>(Prisma.sql`
         ${Prisma.raw(SUMMARY_SELECT)}
         WHERE ${Prisma.join(base, ' AND ')}
-        ORDER BY r.created_at DESC
+        ORDER BY r.created_at DESC, r.title ASC
         LIMIT ${limit} OFFSET ${offset}`);
     }
 

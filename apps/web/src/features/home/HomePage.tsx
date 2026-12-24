@@ -5,7 +5,6 @@ import {
   Clock,
   Flame,
   Leaf,
-  Play,
   Search,
   Sparkles,
   Star,
@@ -30,12 +29,15 @@ import { TestimonialCard } from '../../components/ui/TestimonialCard';
 import { useToast } from '../../components/ui/toastContext';
 import { STATIC_RECIPES } from '../../data/recipes';
 import { api } from '../../lib/api';
+import { fetchKitchens, formatINR } from '../../lib/marketplace';
 import {
   fetchCatalog,
   fetchPopularCooks,
   fetchRecipes,
+  fetchTestimonials,
   toCardData,
   type PopularCook,
+  type Testimonial,
 } from '../../lib/recipes';
 
 const TESTIMONIALS = [
@@ -146,12 +148,29 @@ export function HomePage() {
     queryKey: ['popular-cooks'],
     queryFn: fetchPopularCooks,
   });
+  const testimonialsQuery = useQuery({
+    queryKey: ['testimonials'],
+    queryFn: fetchTestimonials,
+    staleTime: 5 * 60_000,
+  });
+  const kitchensQuery = useQuery({
+    queryKey: ['kitchens'],
+    queryFn: fetchKitchens,
+    staleTime: 60_000,
+  });
 
   const catalog = catalogQuery.data;
   const trending = trendingQuery.data?.items ?? [];
   const grid = trending.slice(0, 8);
   const seasonal = trending[0];
   const seasonalInfo = seasonal ? STATIC_RECIPES.find((r) => r.slug === seasonal.slug) : undefined;
+
+  // Real 5★ reviews first; pad with editorial quotes so the row always has 3.
+  const realTestimonials = (testimonialsQuery.data ?? []).slice(0, 3);
+  const testimonials: Testimonial[] =
+    realTestimonials.length > 0
+      ? [...realTestimonials, ...TESTIMONIALS].slice(0, 3)
+      : TESTIMONIALS;
 
   const stats = [
     {
@@ -280,18 +299,13 @@ export function HomePage() {
                   <ArrowRight className="h-4 w-4" />
                 </span>
               </Link>
-              <button
-                type="button"
-                className="group flex items-center gap-3 text-sm font-semibold text-ink-deep transition-colors duration-150 hover:text-forest-deep"
+              <Link
+                to="/ai"
+                className="group inline-flex items-center gap-2 text-sm font-semibold text-forest-deep underline-offset-4 transition-colors hover:text-forest-night hover:underline"
               >
-                <span
-                  aria-hidden
-                  className="flex h-11 w-11 items-center justify-center rounded-full border border-ink-deep/10 bg-card text-forest-deep shadow-soft transition-transform duration-150 group-hover:scale-105"
-                >
-                  <Play className="h-4 w-4 fill-current" />
-                </span>
-                Watch the film · 2 min
-              </button>
+                <Sparkles className="h-4 w-4 text-terracotta" aria-hidden />
+                Cook with what you have
+              </Link>
             </div>
 
             {/* Statistics — vertical dividers only */}
@@ -444,37 +458,6 @@ export function HomePage() {
         </div>
       </section>
 
-      {/* Search bar */}
-      <div className="container-page pt-10 lg:pt-12">
-        <div className="mx-auto max-w-2xl">
-          <form action="/search">
-            <div className="flex h-14 items-center gap-3 rounded-full border border-forest/10 bg-card px-5 shadow-soft transition-all focus-within:border-forest-deep focus-within:ring-2 focus-within:ring-forest-deep/15">
-              <Search className="h-5 w-5 shrink-0 text-forest-deep" aria-hidden />
-              <input
-                name="q"
-                placeholder="What would you like to cook today?"
-                aria-label="Search recipes"
-                className="h-full w-full min-w-0 bg-transparent text-base text-ink-deep placeholder:text-muted-grey focus:outline-none"
-              />
-              <button
-                type="submit"
-                aria-label="Search"
-                className="flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-full bg-forest-deep text-cream transition-colors duration-150 hover:bg-forest-night"
-              >
-                <ArrowRight className="h-4 w-4" aria-hidden />
-              </button>
-            </div>
-          </form>
-          <p className="mt-3 text-center text-sm text-muted-grey">
-            Or try{' '}
-            <Link to="/search" className="font-medium text-accent-green underline-offset-4 hover:underline">
-              What's in My Kitchen?
-            </Link>{' '}
-            — cook with what you already have.
-          </p>
-        </div>
-      </div>
-
       {/* Browse by category */}
       <section className="container-page section">
         <Reveal>
@@ -541,6 +524,79 @@ export function HomePage() {
               {grid.map((recipe, i) => (
                 <Reveal key={recipe.id} delay={(i % 4) * 0.06}>
                   <RecipeCard recipe={toCardData(recipe)} />
+                </Reveal>
+              ))}
+            </div>
+          )}
+        </div>
+      </section>
+
+      {/* Cloud kitchens (Phase 9 — leader feedback) */}
+      <section className="bg-tint">
+        <div className="container-page section">
+          <Reveal className="flex flex-wrap items-end justify-between gap-4">
+            <SectionHeading
+              eyebrow="Cloud kitchens"
+              description="Order hot food from home-run kitchens near you — cash on delivery and live tracking."
+            >
+              Hungry? Order from <SwooshWord>cloud kitchens</SwooshWord>
+            </SectionHeading>
+            <Link
+              to="/kitchens"
+              className="group inline-flex items-center gap-2 text-sm font-semibold text-forest-deep transition-colors hover:text-accent-green"
+            >
+              Browse all kitchens
+              <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" aria-hidden />
+            </Link>
+          </Reveal>
+
+          {kitchensQuery.isLoading ? (
+            <div className="mt-8 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+              {Array.from({ length: 2 }, (_, i) => (
+                <Skeleton key={i} className="h-64 w-full rounded-card" />
+              ))}
+            </div>
+          ) : (kitchensQuery.data ?? []).length === 0 ? null : (
+            <div className="mt-8 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+              {(kitchensQuery.data ?? []).slice(0, 3).map((kitchen, i) => (
+                <Reveal key={kitchen.id} delay={(i % 3) * 0.06}>
+                  <Link
+                    to={`/kitchens/${kitchen.slug}`}
+                    className="group flex h-full flex-col overflow-hidden rounded-card border border-forest/10 bg-card shadow-soft transition-shadow hover:shadow-chip"
+                  >
+                    <div className="relative h-40 overflow-hidden bg-sage">
+                      {kitchen.imageUrl && (
+                        <img
+                          src={kitchen.imageUrl}
+                          alt=""
+                          loading="lazy"
+                          className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
+                        />
+                      )}
+                      <span
+                        className={`absolute left-3 top-3 rounded-full px-3 py-1 text-xs font-semibold ${
+                          kitchen.isOpen ? 'bg-card text-veg' : 'bg-card text-terracotta'
+                        }`}
+                      >
+                        {kitchen.isOpen ? 'Open now' : 'Closed'}
+                      </span>
+                    </div>
+                    <div className="flex flex-1 flex-col p-5">
+                      <h3 className="font-heading text-xl font-semibold text-forest-deep">
+                        {kitchen.name}
+                      </h3>
+                      <p className="mt-0.5 text-xs font-medium uppercase tracking-[0.1em] text-muted-grey">
+                        {kitchen.area} · by @{kitchen.owner.username}
+                      </p>
+                      {kitchen.tagline && (
+                        <p className="mt-2 text-sm leading-relaxed text-muted-grey">{kitchen.tagline}</p>
+                      )}
+                      <p className="mt-auto pt-4 text-sm font-semibold text-forest-deep">
+                        {kitchen.dishCount} dish{kitchen.dishCount === 1 ? '' : 'es'}
+                        {kitchen.minPriceCents !== null ? ` · from ${formatINR(kitchen.minPriceCents)}` : ''}
+                      </p>
+                    </div>
+                  </Link>
                 </Reveal>
               ))}
             </div>
@@ -758,8 +814,8 @@ export function HomePage() {
           </div>
 
           <div className="mt-14 grid gap-6 md:grid-cols-3">
-            {TESTIMONIALS.map((t, i) => (
-              <Reveal key={t.name} delay={i * 0.08}>
+            {testimonials.map((t, i) => (
+              <Reveal key={`${t.name}-${i}`} delay={i * 0.08}>
                 <TestimonialCard {...t} />
               </Reveal>
             ))}

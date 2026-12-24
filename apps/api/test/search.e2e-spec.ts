@@ -234,8 +234,14 @@ describe('Search (e2e)', () => {
     const res = await search({ ingredients: KITCHEN });
     expect(itemById(res, noneId)).toBeUndefined();
 
-    const withZero = await search({ ingredients: KITCHEN, allowZero: true });
-    const none = itemById(withZero, noneId);
+    // The fixture ranks last (0%); page through the scorable seed catalog
+    // (clampLimit caps pages at 50) so the bigger catalog cannot hide it.
+    let withZero = await search({ ingredients: KITCHEN, allowZero: true, limit: 50, page: 1 });
+    let none = itemById(withZero, noneId);
+    for (let page = 2; !none && page <= withZero.body.meta.totalPages; page += 1) {
+      withZero = await search({ ingredients: KITCHEN, allowZero: true, limit: 50, page });
+      none = itemById(withZero, noneId);
+    }
     expect(none).toBeDefined();
     expect(none!.match).toMatchObject({ percent: 0, matched: 0, total: 2 });
   });

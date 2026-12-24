@@ -82,7 +82,7 @@ export function RecipeCard({ recipe, onToggleSave, saved = false }: RecipeCardPr
           )}
           {recipe.servings !== undefined && (
             <span className="flex items-center gap-1">
-              <Users className="h-3.5 w-3.5" aria-hidden /> {recipe.servings}
+              <Users className="h-3.5 w-3.5" aria-hidden /> Serves {recipe.servings}
             </span>
           )}
           {recipe.rating !== undefined && (
