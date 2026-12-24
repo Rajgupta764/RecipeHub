@@ -1,6 +1,3 @@
-import { randomUUID } from 'node:crypto';
-import { existsSync, mkdirSync, unlinkSync } from 'node:fs';
-import { join } from 'node:path';
 import {
   BadRequestException,
   Body,
@@ -17,22 +14,14 @@ import {
 import { FileInterceptor } from '@nestjs/platform-express';
 import { ApiBearerAuth, ApiConsumes, ApiTags } from '@nestjs/swagger';
 import { Authenticate, CurrentUser } from '@nestjs/authentication';
-import { diskStorage } from 'multer';
 import type { Express } from 'express';
 import type { User } from '../auth/auth-types.js';
+import { IMAGE_UPLOAD_OPTIONS } from '../storage/image-upload.js';
+import { StorageService } from '../storage/storage.service.js';
 import { CreateCommentDto } from './dto/create-comment.dto.js';
 import { RateRecipeDto } from './dto/rate-recipe.dto.js';
 import { SocialPageQueryDto } from './dto/social-page.query.js';
 import { SocialService } from './social.service.js';
-
-const ATTEMPTS_DIR = join(process.cwd(), 'uploads', 'attempts');
-mkdirSync(ATTEMPTS_DIR, { recursive: true });
-
-const ALLOWED_IMAGE_TYPES: Record<string, string> = {
-  'image/jpeg': '.jpg',
-  'image/png': '.png',
-  'image/webp': '.webp',
-};
 
 /**
  * Social actions under a recipe: like, favorite, rating, comments, attempts.
@@ -42,7 +31,10 @@ const ALLOWED_IMAGE_TYPES: Record<string, string> = {
 @ApiBearerAuth()
 @Controller('recipes')
 export class RecipesSocialController {
-  constructor(private readonly social: SocialService) {}
+  constructor(
+    private readonly social: SocialService,
+    private readonly storage: StorageService,
+  ) {}
 
   // ------------------------------------------------------------------ likes
   @Post(':id/like')
@@ -101,25 +93,7 @@ export class RecipesSocialController {
   /** D6 — multipart photo (≤5 MB, jpeg/png/webp) + optional note. */
   @Post(':id/attempts')
   @ApiConsumes('multipart/form-data')
-  @UseInterceptors(
-    FileInterceptor('file', {
-      storage: diskStorage({
-        destination: ATTEMPTS_DIR,
-        filename: (_req, file, cb) => {
-          const ext = ALLOWED_IMAGE_TYPES[file.mimetype];
-          cb(null, `${randomUUID()}${ext}`);
-        },
-      }),
-      limits: { fileSize: 5 * 1024 * 1024 },
-      fileFilter: (_req, file, cb) => {
-        if (!ALLOWED_IMAGE_TYPES[file.mimetype]) {
-          cb(new BadRequestException('Only jpeg, png or webp images are allowed'), false);
-          return;
-        }
-        cb(null, true);
-      },
-    }),
-  )
+  @UseInterceptors(FileInterceptor('file', IMAGE_UPLOAD_OPTIONS))
   async createAttempt(
     @CurrentUser() user: User,
     @Param('id') id: string,
@@ -128,14 +102,13 @@ export class RecipesSocialController {
   ) {
     if (!file) throw new BadRequestException('File is required');
     if (note !== undefined && note.length > 500) {
-      unlinkQuietly(join(ATTEMPTS_DIR, file.filename));
       throw new BadRequestException('Note must be 500 characters or fewer');
     }
-    const imageUrl = `/uploads/attempts/${file.filename}`;
+    const imageUrl = await this.storage.saveImage(file, 'attempts', 'attempt');
     try {
       return await this.social.createAttempt(user.id, id, imageUrl, note || undefined);
     } catch (error) {
-      unlinkQuietly(join(ATTEMPTS_DIR, file.filename));
+      await this.storage.removeImage(imageUrl);
       throw error;
     }
   }
@@ -148,15 +121,5 @@ export class RecipesSocialController {
     @CurrentUser() viewer: User | null,
   ) {
     return this.social.listAttempts(id, query.page, query.limit, viewer?.id);
-  }
-}
-
-function unlinkQuietly(path: string): void {
-  if (existsSync(path)) {
-    try {
-      unlinkSync(path);
-    } catch {
-      // best effort: a stale file is harmless
-    }
   }
 }

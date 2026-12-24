@@ -14,13 +14,17 @@ import { OrdersPage } from '../features/orders/OrdersPage';
 import { PlannerPage } from '../features/planner/PlannerPage';
 import { ProfilePage } from '../features/profile/ProfilePage';
 import { SearchPage } from '../features/search/SearchPage';
+import { ForgotPasswordPage } from '../features/auth/ForgotPasswordPage';
 import { LoginPage } from '../features/auth/LoginPage';
 import { RegisterPage } from '../features/auth/RegisterPage';
+import { ResetPasswordPage } from '../features/auth/ResetPasswordPage';
+import { VerifyEmailPage } from '../features/auth/VerifyEmailPage';
 import { CreateRecipePage, EditRecipePage } from '../features/recipes/RecipePages';
 import { RecipeDetailPage } from '../features/recipes/RecipeDetailPage';
 import { RecipesPage } from '../features/recipes/RecipesPage';
 import { MyRecipesPage } from '../features/recipes/MyRecipesPage';
 import { AboutPage, ContactPage } from '../features/pages/InfoPages';
+import { PrivacyPage, TermsPage } from '../features/pages/LegalPages';
 import { NotFoundPage } from '../features/pages/NotFoundPage';
 
 const router = createBrowserRouter([
@@ -110,8 +114,13 @@ const router = createBrowserRouter([
       { path: '/profile/:username', element: <ProfilePage /> },
       { path: '/about', element: <AboutPage /> },
       { path: '/contact', element: <ContactPage /> },
+      { path: '/privacy', element: <PrivacyPage /> },
+      { path: '/terms', element: <TermsPage /> },
       { path: '/login', element: <LoginPage /> },
       { path: '/register', element: <RegisterPage /> },
+      { path: '/forgot-password', element: <ForgotPasswordPage /> },
+      { path: '/reset-password', element: <ResetPasswordPage /> },
+      { path: '/verify-email', element: <VerifyEmailPage /> },
       { path: '*', element: <NotFoundPage /> },
     ],
   },

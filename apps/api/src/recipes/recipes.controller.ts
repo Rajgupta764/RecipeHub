@@ -1,6 +1,3 @@
-import { randomUUID } from 'node:crypto';
-import { existsSync, mkdirSync, unlinkSync } from 'node:fs';
-import { join } from 'node:path';
 import {
   BadRequestException,
   Body,
@@ -18,28 +15,23 @@ import {
 import { FileInterceptor } from '@nestjs/platform-express';
 import { ApiBearerAuth, ApiConsumes, ApiTags } from '@nestjs/swagger';
 import { Authenticate, CurrentUser, Public } from '@nestjs/authentication';
-import { diskStorage } from 'multer';
 import type { Express } from 'express';
 import type { User } from '../auth/auth-types.js';
+import { IMAGE_UPLOAD_OPTIONS } from '../storage/image-upload.js';
+import { StorageService } from '../storage/storage.service.js';
 import { CreateRecipeDto } from './dto/create-recipe.dto.js';
 import { ListRecipesQueryDto } from './dto/list-recipes.query.js';
 import { UpdateRecipeDto } from './dto/update-recipe.dto.js';
 import { RecipesService } from './recipes.service.js';
 
-const COVERS_DIR = join(process.cwd(), 'uploads', 'covers');
-mkdirSync(COVERS_DIR, { recursive: true });
-
-const ALLOWED_IMAGE_TYPES: Record<string, string> = {
-  'image/jpeg': '.jpg',
-  'image/png': '.png',
-  'image/webp': '.webp',
-};
-
 @ApiTags('recipes')
 @ApiBearerAuth()
 @Controller('recipes')
 export class RecipesController {
-  constructor(private readonly recipes: RecipesService) {}
+  constructor(
+    private readonly recipes: RecipesService,
+    private readonly storage: StorageService,
+  ) {}
 
   @Public()
   @Get()
@@ -68,57 +60,27 @@ export class RecipesController {
   @HttpCode(204)
   async remove(@CurrentUser() user: User, @Param('id') id: string): Promise<void> {
     const { coverImageUrl } = await this.recipes.remove(user.id, id);
-    if (coverImageUrl?.startsWith('/uploads/covers/')) {
-      const oldPath = join(process.cwd(), coverImageUrl);
-      if (existsSync(oldPath)) {
-        try {
-          unlinkSync(oldPath);
-        } catch {
-          // best effort: a stale file is harmless
-        }
-      }
-    }
+    await this.storage.removeImage(coverImageUrl);
   }
 
   @Post(':id/cover')
   @ApiConsumes('multipart/form-data')
-  @UseInterceptors(
-    FileInterceptor('file', {
-      storage: diskStorage({
-        destination: COVERS_DIR,
-        filename: (_req, file, cb) => {
-          const ext = ALLOWED_IMAGE_TYPES[file.mimetype];
-          cb(null, `${randomUUID()}${ext}`);
-        },
-      }),
-      limits: { fileSize: 5 * 1024 * 1024 },
-      fileFilter: (_req, file, cb) => {
-        if (!ALLOWED_IMAGE_TYPES[file.mimetype]) {
-          cb(new BadRequestException('Only jpeg, png or webp images are allowed'), false);
-          return;
-        }
-        cb(null, true);
-      },
-    }),
-  )
+  @UseInterceptors(FileInterceptor('file', IMAGE_UPLOAD_OPTIONS))
   async uploadCover(
     @CurrentUser() user: User,
     @Param('id') id: string,
     @UploadedFile() file?: Express.Multer.File,
   ): Promise<{ coverImageUrl: string }> {
     if (!file) throw new BadRequestException('File is required');
-    const coverImageUrl = `/uploads/covers/${file.filename}`;
-    const { previousUrl } = await this.recipes.setCover(user.id, id, coverImageUrl);
-    if (previousUrl?.startsWith('/uploads/covers/')) {
-      const oldPath = join(process.cwd(), previousUrl);
-      if (existsSync(oldPath)) {
-        try {
-          unlinkSync(oldPath);
-        } catch {
-          // best effort
-        }
-      }
+    const coverImageUrl = await this.storage.saveImage(file, 'covers', 'cover');
+    let previousUrl: string | null | undefined;
+    try {
+      ({ previousUrl } = await this.recipes.setCover(user.id, id, coverImageUrl));
+    } catch (error) {
+      await this.storage.removeImage(coverImageUrl);
+      throw error;
     }
+    await this.storage.removeImage(previousUrl);
     return { coverImageUrl };
   }
 }

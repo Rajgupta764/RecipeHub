@@ -280,9 +280,30 @@ export interface OrderDishReview {
   createdAt: string;
 }
 
+export type PaymentMethod = 'COD' | 'ONLINE';
+export type PaymentStatus = 'PENDING' | 'PAID' | 'FAILED' | 'REFUNDED';
+
+export interface PaymentConfig {
+  enabled: boolean;
+  provider: 'razorpay' | 'none';
+  keyId: string | null;
+}
+
+export interface InitiatedPayment {
+  orderId: string;
+  keyId: string;
+  razorpayOrderId: string;
+  amount: number;
+  currency: string;
+  kitchenName: string;
+}
+
 export interface OrderView {
   id: string;
   status: OrderStatus;
+  paymentMethod: PaymentMethod;
+  paymentStatus: PaymentStatus;
+  paidAt: string | null;
   address: string;
   deliveryAddress: DeliveryAddressView;
   note: string | null;
@@ -319,6 +340,7 @@ export interface PlaceOrderInput {
   state: string;
   note?: string;
   saveAddress?: boolean;
+  paymentMethod?: PaymentMethod;
 }
 
 export type OrderCheckoutInput = Omit<PlaceOrderInput, 'kitchenId' | 'items'>;
@@ -507,6 +529,28 @@ export function updateOrderStatus(id: string, status: OrderStatus): Promise<Orde
 
 export function fetchKitchenOrders(): Promise<OrderView[]> {
   return api.get<OrderView[]>('/kitchen/orders').then((r) => r.data);
+}
+
+export function fetchPaymentConfig(): Promise<PaymentConfig> {
+  return api.get<PaymentConfig>('/payments/config').then((r) => r.data);
+}
+
+export function initiateOrderPayment(orderId: string): Promise<InitiatedPayment> {
+  return api
+    .post<InitiatedPayment>(`/payments/orders/${encodeURIComponent(orderId)}/initiate`)
+    .then((r) => r.data);
+}
+
+export function verifyOrderPayment(
+  orderId: string,
+  input: { razorpayOrderId: string; razorpayPaymentId: string; razorpaySignature: string },
+): Promise<{ paid: boolean; orderId: string; paymentStatus: PaymentStatus }> {
+  return api
+    .post<{ paid: boolean; orderId: string; paymentStatus: PaymentStatus }>(
+      `/payments/orders/${encodeURIComponent(orderId)}/verify`,
+      input,
+    )
+    .then((r) => r.data);
 }
 
 export function submitDishReview(

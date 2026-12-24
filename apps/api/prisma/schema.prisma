@@ -14,6 +14,11 @@ enum Role {
   ADMIN
 }
 
+enum AccountTokenType {
+  EMAIL_VERIFICATION
+  PASSWORD_RESET
+}
+
 enum Visibility {
   PUBLIC
   PRIVATE
@@ -64,6 +69,18 @@ enum OrderStatus {
   CANCELLED
 }
 
+enum PaymentMethod {
+  COD
+  ONLINE
+}
+
+enum PaymentStatus {
+  PENDING
+  PAID
+  FAILED
+  REFUNDED
+}
+
 model User {
   id           String   @id @default(uuid())
   name         String   @db.VarChar(50)
@@ -77,10 +94,12 @@ model User {
   isBanned     Boolean  @default(false) @map("is_banned")
   banReason    String?  @map("ban_reason") @db.VarChar(300)
   bannedAt     DateTime? @map("banned_at")
+  emailVerifiedAt DateTime? @map("email_verified_at")
   createdAt    DateTime @default(now()) @map("created_at")
   updatedAt    DateTime @updatedAt @map("updated_at")
 
   refreshTokens RefreshToken[]
+  accountTokens AccountToken[]
   followers     Follow[]        @relation("follower")
   following     Follow[]        @relation("following")
   recipes       Recipe[]
@@ -119,6 +138,23 @@ model RefreshToken {
   @@index([userId])
   @@index([familyExpiresAt])
   @@map("refresh_tokens")
+}
+
+/// One-time email verification and password reset tokens, stored only as SHA-256 hashes.
+model AccountToken {
+  id        String           @id @default(uuid())
+  userId    String           @map("user_id")
+  type      AccountTokenType
+  tokenHash String           @unique @map("token_hash")
+  expiresAt DateTime         @map("expires_at")
+  usedAt    DateTime?        @map("used_at")
+  createdAt DateTime         @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, type])
+  @@index([expiresAt])
+  @@map("account_tokens")
 }
 
 model Follow {
@@ -498,6 +534,11 @@ model Order {
   userId           String      @map("user_id")
   kitchenId        String      @map("kitchen_id")
   status           OrderStatus @default(PLACED)
+  paymentMethod    PaymentMethod @default(COD) @map("payment_method")
+  paymentStatus    PaymentStatus @default(PENDING) @map("payment_status")
+  razorpayOrderId  String?     @unique @map("razorpay_order_id")
+  razorpayPaymentId String?    @map("razorpay_payment_id")
+  paidAt           DateTime?   @map("paid_at")
   address          String      @db.VarChar(300)
   recipientName    String?     @map("recipient_name") @db.VarChar(80)
   phone            String?     @db.VarChar(15)
@@ -522,6 +563,7 @@ model Order {
 
   @@index([userId, placedAt])
   @@index([kitchenId, status])
+  @@index([paymentMethod, paymentStatus])
   @@map("orders")
 }
 

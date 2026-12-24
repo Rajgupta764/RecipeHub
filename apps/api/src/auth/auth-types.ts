@@ -13,6 +13,7 @@ export interface User {
   isBanned: boolean;
   banReason: string | null;
   bannedAt: Date | null;
+  emailVerifiedAt: Date | null;
   createdAt: Date;
   updatedAt: Date;
 }

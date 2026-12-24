@@ -400,6 +400,9 @@ describe('Cloud Kitchen Marketplace (e2e)', () => {
 
       expect(res.body).toMatchObject({
         status: 'PLACED',
+        paymentMethod: 'COD',
+        paymentStatus: 'PENDING',
+        paidAt: null,
         subtotalCents: 34700, // 189 + 79 × 2
         deliveryFeeCents: 2500,
         totalCents: 37200,
@@ -519,6 +522,21 @@ describe('Cloud Kitchen Marketplace (e2e)', () => {
         .set(as(custToken))
         .send(orderBody({ items: [{ dishId: 'seed_dish_spice_paneer', quantity: 0 }] }))
         .expect(422);
+      await request(server)
+        .post('/api/v1/orders')
+        .set(as(custToken))
+        .send(orderBody({ paymentMethod: 'CARD' }))
+        .expect(422);
+    });
+
+    it('publishes the payment provider config', async () => {
+      const res = await request(app.getHttpServer()).get('/api/v1/payments/config').expect(200);
+      expect(res.body).toEqual(
+        expect.objectContaining({
+          enabled: expect.any(Boolean),
+          provider: expect.stringMatching(/^(razorpay|none)$/),
+        }),
+      );
     });
 
     it('can save the delivery address to the address book while ordering', async () => {
@@ -741,6 +759,55 @@ describe('Cloud Kitchen Marketplace (e2e)', () => {
         .set(as(ownerToken))
         .send({ status: 'CANCELLED' })
         .expect(400);
+    });
+
+    it('surfaces order status and new-order activity in notifications', async () => {
+      const waitFor = async (
+        token: string,
+        predicate: (n: { type: string; order?: { id: string; status: string } }) => boolean,
+      ) => {
+        for (let attempt = 0; attempt < 30; attempt += 1) {
+          const res = await request(app.getHttpServer())
+            .get('/api/v1/notifications')
+            .set(as(token))
+            .expect(200);
+          if (res.body.items.some(predicate)) return res.body.items;
+          await new Promise((resolve) => setTimeout(resolve, 50));
+        }
+        return [];
+      };
+
+      const customerItems = await waitFor(
+        custToken,
+        (n) => n.type === 'ORDER_STATUS' && n.order?.id === orderId && n.order.status === 'DELIVERED',
+      );
+      expect(customerItems).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({
+            type: 'ORDER_STATUS',
+            order: { id: orderId, kitchenName: 'Spice Route Kitchen', status: 'DELIVERED' },
+          }),
+        ]),
+      );
+      expect(
+        customerItems.some(
+          (n: { type: string; order?: { id: string; status: string } }) =>
+            n.order?.id === orderId && n.order.status === 'PLACED',
+        ),
+      ).toBe(false);
+
+      const ownerItems = await waitFor(
+        ownerToken,
+        (n) => n.type === 'NEW_ORDER' && n.order?.id === orderId,
+      );
+      expect(ownerItems).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({
+            type: 'NEW_ORDER',
+            order: { id: orderId, kitchenName: 'Spice Route Kitchen', status: 'PLACED' },
+          }),
+        ]),
+      );
     });
 
     it('lets the customer cancel while PLACED but not after acceptance', async () => {

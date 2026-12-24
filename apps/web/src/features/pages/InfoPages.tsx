@@ -76,6 +76,8 @@ export function AboutPage() {
   );
 }
 
+const CONTACT_EMAIL = import.meta.env.VITE_CONTACT_EMAIL || 'hello@recipehub.test';
+
 export function ContactPage() {
   return (
     <>
@@ -97,12 +99,14 @@ export function ContactPage() {
             </span>
             <h2 className="mt-4 font-heading text-xl font-semibold text-ink-deep">Email</h2>
             <a
-              href="mailto:hello@recipehub.test"
+              href={`mailto:${CONTACT_EMAIL}`}
               className="mt-2 block text-sm font-medium text-forest-deep underline-offset-4 hover:underline"
             >
-              hello@recipehub.test
+              {CONTACT_EMAIL}
             </a>
-            <p className="mt-1 text-sm text-muted-grey">For anything and everything.</p>
+            <p className="mt-1 text-sm text-muted-grey">
+              Support, privacy requests, abuse reports and kitchen onboarding.
+            </p>
           </div>
 
           <div className="rounded-card border border-forest/10 bg-card p-6">
@@ -116,7 +120,10 @@ export function ContactPage() {
             >
               Visit the community feed
             </Link>
-            <p className="mt-1 text-sm text-muted-grey">See what other home cooks are making.</p>
+            <p className="mt-1 text-sm text-muted-grey">
+              See what other home cooks are making. Use the Report button on recipes, comments
+              and dish reviews to flag content for moderator review.
+            </p>
           </div>
         </div>
       </div>

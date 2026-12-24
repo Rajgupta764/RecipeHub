@@ -7,6 +7,7 @@ import type { App } from 'supertest/types.js';
 import request from 'supertest';
 import { AppModule } from '../src/app.module.js';
 import { HttpExceptionFilter } from '../src/common/filters/http-exception.filter.js';
+import { MailService } from '../src/mail/mail.service.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 
 const cookieName = 'recipehub_refresh';
@@ -21,6 +22,23 @@ function refreshCookie(res: { headers: Record<string, unknown> }): string {
 describe('Auth (e2e)', () => {
   let app: INestApplication<App>;
   const createdUsernames: string[] = [];
+  const mail = {
+    verification: [] as Array<{ to: string; token: string }>,
+    resets: [] as Array<{ to: string; token: string }>,
+    sendEmailVerification: vi.fn(async (to: string, token: string) => {
+      mail.verification.push({ to, token });
+      return true;
+    }),
+    sendPasswordReset: vi.fn(async (to: string, token: string) => {
+      mail.resets.push({ to, token });
+      return true;
+    }),
+  };
+
+  beforeEach(() => {
+    mail.verification.length = 0;
+    mail.resets.length = 0;
+  });
 
   beforeAll(async () => {
     const moduleFixture: TestingModule = await Test.createTestingModule({
@@ -32,6 +50,8 @@ describe('Auth (e2e)', () => {
       // Default scrypt costs ~0.3s and 128 MiB per hash.
       .overrideProvider(PasswordHasher)
       .useValue(new PasswordHasher({ logN: 10 }))
+      .overrideProvider(MailService)
+      .useValue(mail)
       .compile();
 
     app = moduleFixture.createNestApplication();
@@ -50,6 +70,10 @@ describe('Auth (e2e)', () => {
       }),
     );
     await app.init();
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
   });
 
   afterAll(async () => {
@@ -204,6 +228,117 @@ describe('Auth (e2e)', () => {
       .post('/api/v1/auth/refresh')
       .set('Cookie', cookie)
       .expect(401);
+  });
+
+  it('email verification sends a hashed one-time token and marks the account verified', async () => {
+    const user = makeUser('verify');
+    const mail = app.get(MailService);
+    const sent: Array<{ to: string; token: string }> = [];
+    vi.spyOn(mail, 'sendEmailVerification').mockImplementation(async (to, token) => {
+      sent.push({ to, token });
+      return true;
+    });
+
+    const registered = await request(app.getHttpServer())
+      .post('/api/v1/auth/register')
+      .send(user)
+      .expect(201);
+    expect(registered.body.user.emailVerifiedAt).toBeNull();
+    expect(sent).toHaveLength(1);
+    expect(sent[0]?.to).toBe(user.email);
+    expect(sent[0]?.token).toMatch(/^[a-f0-9]{64}$/);
+
+    const prisma = app.get(PrismaService);
+    const stored = await prisma.accountToken.findFirst({
+      where: { user: { username: user.username }, type: 'EMAIL_VERIFICATION' },
+    });
+    expect(stored?.tokenHash).not.toBe(sent[0]?.token);
+
+    const confirmed = await request(app.getHttpServer())
+      .post('/api/v1/auth/verify-email/confirm')
+      .send({ token: sent[0]?.token })
+      .expect(200);
+    expect(confirmed.body.verified).toBe(true);
+    expect(confirmed.body.emailVerifiedAt).toEqual(expect.any(String));
+
+    const me = await request(app.getHttpServer())
+      .get('/api/v1/users/me')
+      .set('Authorization', `Bearer ${registered.body.accessToken}`)
+      .expect(200);
+    expect(me.body.emailVerifiedAt).toEqual(expect.any(String));
+
+    await request(app.getHttpServer())
+      .post('/api/v1/auth/verify-email/confirm')
+      .send({ token: sent[0]?.token })
+      .expect(400);
+  });
+
+  it('verification requests answer 202 for unknown or already verified emails', async () => {
+    const unknown = await request(app.getHttpServer())
+      .post('/api/v1/auth/verify-email/request')
+      .send({ email: `nobody_${Date.now()}@example.com` })
+      .expect(202);
+    expect(unknown.body).toEqual({ ok: true });
+  });
+
+  it('password reset consumes the token, changes the password and revokes sessions', async () => {
+    const user = makeUser('reset');
+    const mail = app.get(MailService);
+    const sent: Array<{ to: string; token: string }> = [];
+    vi.spyOn(mail, 'sendPasswordReset').mockImplementation(async (to, token) => {
+      sent.push({ to, token });
+      return true;
+    });
+
+    const registered = await request(app.getHttpServer())
+      .post('/api/v1/auth/register')
+      .send(user)
+      .expect(201);
+    const firstCookie = refreshCookie(registered);
+
+    const unknown = await request(app.getHttpServer())
+      .post('/api/v1/auth/forgot-password')
+      .send({ email: `nobody_${Date.now()}@example.com` })
+      .expect(202);
+    expect(unknown.body).toEqual({ ok: true });
+    expect(sent).toHaveLength(0);
+
+    const requested = await request(app.getHttpServer())
+      .post('/api/v1/auth/forgot-password')
+      .send({ email: user.email })
+      .expect(202);
+    expect(requested.body).toEqual({ ok: true });
+    expect(sent).toHaveLength(1);
+    expect(sent[0]?.token).toMatch(/^[a-f0-9]{64}$/);
+
+    await request(app.getHttpServer())
+      .post('/api/v1/auth/reset-password')
+      .send({ token: sent[0]?.token, password: 'weak' })
+      .expect(422);
+
+    await request(app.getHttpServer())
+      .post('/api/v1/auth/reset-password')
+      .send({ token: sent[0]?.token, password: 'NewPassword123' })
+      .expect(200);
+
+    await request(app.getHttpServer())
+      .post('/api/v1/auth/refresh')
+      .set('Cookie', firstCookie)
+      .expect(401);
+
+    await request(app.getHttpServer())
+      .post('/api/v1/auth/login')
+      .send({ emailOrUsername: user.email, password: user.password })
+      .expect(401);
+    await request(app.getHttpServer())
+      .post('/api/v1/auth/login')
+      .send({ emailOrUsername: user.email, password: 'NewPassword123' })
+      .expect(200);
+
+    await request(app.getHttpServer())
+      .post('/api/v1/auth/reset-password')
+      .send({ token: sent[0]?.token, password: 'AnotherPass123' })
+      .expect(400);
   });
 
   it('follow flow: follow, idempotent double-follow, self-follow 400, unfollow', async () => {

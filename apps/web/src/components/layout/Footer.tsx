@@ -165,9 +165,31 @@ export function Footer() {
             <h4 className="mb-3 text-xs font-semibold uppercase tracking-[0.14em] text-accent-green">
               Legal
             </h4>
-            <ul className="space-y-2 text-sm text-cream/50">
-              <li>Terms of service</li>
-              <li>Privacy policy</li>
+            <ul className="space-y-2 text-sm">
+              <li>
+                <Link
+                  to="/terms"
+                  className="text-cream/80 transition-colors duration-150 hover:text-cream"
+                >
+                  Terms of service
+                </Link>
+              </li>
+              <li>
+                <Link
+                  to="/privacy"
+                  className="text-cream/80 transition-colors duration-150 hover:text-cream"
+                >
+                  Privacy policy
+                </Link>
+              </li>
+              <li>
+                <Link
+                  to="/contact"
+                  className="text-cream/80 transition-colors duration-150 hover:text-cream"
+                >
+                  Contact &amp; moderation
+                </Link>
+              </li>
             </ul>
           </div>
         </div>

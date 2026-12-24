@@ -16,10 +16,12 @@ import {
 import { getErrorMessage } from '../../lib/api';
 import {
   fetchAddresses,
+  fetchPaymentConfig,
   formatINR,
   placeOrder,
   type Dish,
   type OrderView,
+  type PaymentMethod,
   type PlaceOrderInput,
 } from '../../lib/marketplace';
 import { AddressFields } from '../addresses/AddressFields';
@@ -56,12 +58,18 @@ export function CheckoutModal({
   const [newFields, setNewFields] = useState<DeliveryAddressFields>(EMPTY_ADDRESS);
   const [saveNew, setSaveNew] = useState(true);
   const [note, setNote] = useState('');
+  const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('COD');
   const [error, setError] = useState<string | null>(null);
 
   const addressesQuery = useQuery({
     queryKey: ['addresses'],
     queryFn: fetchAddresses,
   });
+  const paymentConfigQuery = useQuery({
+    queryKey: ['payment-config'],
+    queryFn: fetchPaymentConfig,
+  });
+  const onlineEnabled = paymentConfigQuery.data?.enabled === true;
   const addresses = addressesQuery.data ?? [];
 
   const defaultSelection =
@@ -81,7 +89,11 @@ export function CheckoutModal({
     onSuccess: (order) => {
       queryClient.invalidateQueries({ queryKey: ['my-orders'] });
       queryClient.invalidateQueries({ queryKey: ['addresses'] });
-      toast('Order placed — track it live');
+      toast(
+        order.paymentMethod === 'ONLINE' && order.paymentStatus !== 'PAID'
+          ? 'Order placed — complete payment to confirm it'
+          : 'Order placed — track it live',
+      );
       onClose();
       onPlaced(order);
     },
@@ -138,6 +150,7 @@ export function CheckoutModal({
       state: fields.state,
       ...(note.trim() ? { note: note.trim() } : {}),
       ...(saveAddress ? { saveAddress: true } : {}),
+      paymentMethod: onlineEnabled ? paymentMethod : 'COD',
     });
   }
 
@@ -154,7 +167,9 @@ export function CheckoutModal({
             Cancel
           </Button>
           <Button type="submit" form="checkout-form" variant="accent" size="sm" loading={place.isPending} disabled={!canSubmit}>
-            Place order · {formatINR(totalCents)} COD
+            {onlineEnabled && paymentMethod === 'ONLINE'
+              ? `Place order — pay ${formatINR(totalCents)} online`
+              : `Place order — ${formatINR(totalCents)} COD`}
           </Button>
         </>
       }
@@ -188,7 +203,10 @@ export function CheckoutModal({
               <dd>{formatINR(deliveryFeeCents)}</dd>
             </div>
             <div className="flex justify-between font-semibold text-forest-deep">
-              <dt>Total (cash on delivery)</dt>
+              <dt>
+                Total (
+                {onlineEnabled && paymentMethod === 'ONLINE' ? 'pay online' : 'cash on delivery'})
+              </dt>
               <dd>{formatINR(totalCents)}</dd>
             </div>
           </dl>
@@ -304,6 +322,62 @@ export function CheckoutModal({
           )}
         </section>
 
+        <section>
+          <h3 className="text-xs font-semibold uppercase tracking-[0.1em] text-muted-grey">
+            Payment
+          </h3>
+          <div className="mt-2 grid gap-2 sm:grid-cols-2">
+            <label
+              className={`flex cursor-pointer items-start gap-3 rounded-xl border p-3 transition-colors ${
+                !onlineEnabled || paymentMethod === 'COD'
+                  ? 'border-accent-green bg-tint'
+                  : 'border-forest/10 bg-card hover:border-forest-deep/30'
+              }`}
+            >
+              <input
+                type="radio"
+                name="checkout-payment"
+                value="COD"
+                checked={!onlineEnabled || paymentMethod === 'COD'}
+                onChange={() => setPaymentMethod('COD')}
+                disabled={place.isPending}
+                className="mt-1 h-4 w-4 accent-forest-deep"
+              />
+              <span className="text-sm">
+                <span className="block font-semibold text-forest-deep">Cash on delivery</span>
+                <span className="mt-0.5 block text-xs text-muted-grey">
+                  Pay cash when your order arrives.
+                </span>
+              </span>
+            </label>
+            {onlineEnabled && (
+              <label
+                className={`flex cursor-pointer items-start gap-3 rounded-xl border p-3 transition-colors ${
+                  paymentMethod === 'ONLINE'
+                    ? 'border-accent-green bg-tint'
+                    : 'border-forest/10 bg-card hover:border-forest-deep/30'
+                }`}
+              >
+                <input
+                  type="radio"
+                  name="checkout-payment"
+                  value="ONLINE"
+                  checked={paymentMethod === 'ONLINE'}
+                  onChange={() => setPaymentMethod('ONLINE')}
+                  disabled={place.isPending}
+                  className="mt-1 h-4 w-4 accent-forest-deep"
+                />
+                <span className="text-sm">
+                  <span className="block font-semibold text-forest-deep">Pay online</span>
+                  <span className="mt-0.5 block text-xs text-muted-grey">
+                    UPI, cards and netbanking via Razorpay.
+                  </span>
+                </span>
+              </label>
+            )}
+          </div>
+        </section>
+
         <div>
           <label
             htmlFor="checkout-note"
@@ -322,7 +396,9 @@ export function CheckoutModal({
         </div>
 
         <p className="text-xs text-muted-grey">
-          Pay cash when your order arrives. You'll be able to track every status update live.
+          {onlineEnabled && paymentMethod === 'ONLINE'
+            ? 'After placing the order, complete the Razorpay payment from the order page. The kitchen accepts paid orders.'
+            : "Pay cash when your order arrives. You'll be able to track every status update live."}
         </p>
       </form>
     </Modal>

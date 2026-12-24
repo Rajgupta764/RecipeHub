@@ -9,6 +9,8 @@ import type { User } from '../auth/auth-types.js';
 import { MAX_SAVED_ADDRESSES } from '../addresses/addresses.service.js';
 import { cleanOptional, formatAddressText } from '../addresses/address-format.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { OrderNotificationsService } from './order-notifications.service.js';
+import { PaymentsService } from '../payments/payments.service.js';
 import {
   canTransition,
   isReachableTransition,
@@ -56,6 +58,9 @@ function toView(order: OrderWithRelations, actor: OrderActor) {
   return {
     id: order.id,
     status: order.status,
+    paymentMethod: order.paymentMethod,
+    paymentStatus: order.paymentStatus,
+    paidAt: order.paidAt,
     address: order.address,
     deliveryAddress: {
       fullName: order.recipientName ?? order.user.name,
@@ -102,10 +107,18 @@ function actorFor(
 /** P9 — COD orders: server-side pricing, order-state transitions, ownership. */
 @Injectable()
 export class OrdersService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly notifications: OrderNotificationsService,
+    private readonly payments: PaymentsService,
+  ) {}
 
   /** Place an order: validate kitchen + dishes, snapshot delivery address and prices. */
   async create(userId: string, dto: CreateOrderDto) {
+    const paymentMethod = dto.paymentMethod ?? 'COD';
+    if (paymentMethod === 'ONLINE' && !this.payments.config().enabled) {
+      throw new BadRequestException('Online payment is not available right now; choose cash on delivery');
+    }
     const kitchen = await this.prisma.kitchen.findUnique({
       where: { id: dto.kitchenId },
       select: { id: true, isOpen: true, status: true },
@@ -162,6 +175,8 @@ export class OrdersService {
       data: {
         userId,
         kitchenId: kitchen.id,
+        paymentMethod,
+        paymentStatus: 'PENDING',
         address: addressSnapshot,
         recipientName: address.recipientName,
         phone: address.phone,
@@ -215,6 +230,7 @@ export class OrdersService {
       }
     }
 
+    this.notifications.notifyOrderPlaced(created.id);
     return toView(created, 'CUSTOMER');
   }
 
@@ -267,7 +283,14 @@ export class OrdersService {
   async updateStatus(viewer: Pick<User, 'id' | 'role'>, orderId: string, status: OrderStatus) {
     const order = await this.prisma.order.findUnique({
       where: { id: orderId },
-      select: { id: true, userId: true, status: true, kitchen: { select: { ownerId: true } } },
+      select: {
+        id: true,
+        userId: true,
+        status: true,
+        paymentMethod: true,
+        paymentStatus: true,
+        kitchen: { select: { ownerId: true } },
+      },
     });
     if (!order) throw new NotFoundException('Order not found');
     const actor = actorFor(viewer, order);
@@ -281,6 +304,14 @@ export class OrdersService {
       }
       throw new BadRequestException(`Order cannot move from ${from} to ${status}`);
     }
+    if (
+      from === 'PLACED' &&
+      status === 'ACCEPTED' &&
+      order.paymentMethod === 'ONLINE' &&
+      order.paymentStatus !== 'PAID'
+    ) {
+      throw new BadRequestException('Order payment is pending; wait for the customer to pay');
+    }
 
     await this.prisma.$transaction(async (tx) => {
       const moved = await tx.order.updateMany({
@@ -293,6 +324,7 @@ export class OrdersService {
       await tx.orderStatusEvent.create({ data: { orderId: order.id, status } });
     });
 
+    this.notifications.notifyStatusChanged(order.id, status, actor);
     const fresh = await this.prisma.order.findUniqueOrThrow({
       where: { id: order.id },
       include: ORDER_INCLUDE,

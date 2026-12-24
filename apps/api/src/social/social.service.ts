@@ -50,13 +50,21 @@ export interface AttemptView {
   recipe?: { title: string; slug: string };
 }
 
-export type NotificationType = 'LIKE' | 'COMMENT' | 'RATING' | 'ATTEMPT' | 'FOLLOW';
+export type NotificationType =
+  | 'LIKE'
+  | 'COMMENT'
+  | 'RATING'
+  | 'ATTEMPT'
+  | 'FOLLOW'
+  | 'ORDER_STATUS'
+  | 'NEW_ORDER';
 
 export interface NotificationView {
   id: string;
   type: NotificationType;
   actor: { name: string; username: string; avatarUrl: string | null };
   recipe?: { title: string; slug: string };
+  order?: { id: string; kitchenName: string; status: string };
   stars?: number;
   createdAt: Date;
 }
@@ -559,7 +567,11 @@ export class SocialService {
     const recipeBrief = RECIPE_BRIEF_SELECT;
     const mine = { userId, deletedAt: null } satisfies Prisma.RecipeWhereInput;
 
-    const [likes, comments, ratings, attempts, follows] = await Promise.all([
+    const orderActor = {
+      select: { name: true, username: true, avatarUrl: true },
+    } satisfies { select: Prisma.UserSelect };
+
+    const [likes, comments, ratings, attempts, follows, orderEvents, newOrders] = await Promise.all([
       this.prisma.like.findMany({
         where: { recipe: mine },
         include: { user: actor, recipe: recipeBrief },
@@ -587,6 +599,38 @@ export class SocialService {
       this.prisma.follow.findMany({
         where: { followingId: userId },
         include: { follower: actor },
+        orderBy: { createdAt: 'desc' },
+        take: 10,
+      }),
+      this.prisma.orderStatusEvent.findMany({
+        where: { status: { not: 'PLACED' }, order: { userId } },
+        select: {
+          id: true,
+          status: true,
+          createdAt: true,
+          order: {
+            select: {
+              id: true,
+              kitchen: { select: { name: true, owner: orderActor } },
+            },
+          },
+        },
+        orderBy: { createdAt: 'desc' },
+        take: 10,
+      }),
+      this.prisma.orderStatusEvent.findMany({
+        where: { status: 'PLACED', order: { kitchen: { ownerId: userId } } },
+        select: {
+          id: true,
+          createdAt: true,
+          order: {
+            select: {
+              id: true,
+              user: orderActor,
+              kitchen: { select: { name: true } },
+            },
+          },
+        },
         orderBy: { createdAt: 'desc' },
         take: 10,
       }),
@@ -635,6 +679,36 @@ export class SocialService {
         type: 'FOLLOW' as const,
         actor: { name: f.follower.name, username: f.follower.username, avatarUrl: f.follower.avatarUrl },
         createdAt: f.createdAt,
+      })),
+      ...orderEvents.map((event) => ({
+        id: `order-status:${event.id}`,
+        type: 'ORDER_STATUS' as const,
+        actor: {
+          name: event.order.kitchen.owner.name,
+          username: event.order.kitchen.owner.username,
+          avatarUrl: event.order.kitchen.owner.avatarUrl,
+        },
+        order: {
+          id: event.order.id,
+          kitchenName: event.order.kitchen.name,
+          status: event.status,
+        },
+        createdAt: event.createdAt,
+      })),
+      ...newOrders.map((event) => ({
+        id: `new-order:${event.id}`,
+        type: 'NEW_ORDER' as const,
+        actor: {
+          name: event.order.user.name,
+          username: event.order.user.username,
+          avatarUrl: event.order.user.avatarUrl,
+        },
+        order: {
+          id: event.order.id,
+          kitchenName: event.order.kitchen.name,
+          status: 'PLACED',
+        },
+        createdAt: event.createdAt,
       })),
     ]
       .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())

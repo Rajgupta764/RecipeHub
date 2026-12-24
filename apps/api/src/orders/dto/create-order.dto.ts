@@ -4,6 +4,7 @@ import {
   ArrayNotEmpty,
   IsArray,
   IsBoolean,
+  IsIn,
   IsInt,
   IsNotEmpty,
   IsOptional,
@@ -51,4 +52,9 @@ export class CreateOrderDto extends DeliveryAddressFieldsDto {
   @IsOptional()
   @IsBoolean()
   saveAddress?: boolean;
+
+  /** Cash on delivery (default) or Razorpay online payment (UPI/cards). */
+  @IsOptional()
+  @IsIn(['COD', 'ONLINE'])
+  paymentMethod?: 'COD' | 'ONLINE';
 }

@@ -15,6 +15,7 @@ const USER_FIELDS = {
   isBanned: true,
   banReason: true,
   bannedAt: true,
+  emailVerifiedAt: true,
   createdAt: true,
   updatedAt: true,
 } satisfies Prisma.UserSelect;

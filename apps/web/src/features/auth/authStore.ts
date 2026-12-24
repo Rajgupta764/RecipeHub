@@ -11,6 +11,7 @@ export interface AuthUser {
   avatarUrl: string | null;
   interests: string[];
   role: 'USER' | 'ADMIN';
+  emailVerifiedAt: string | null;
   createdAt: string;
 }
 

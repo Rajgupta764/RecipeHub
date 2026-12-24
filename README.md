@@ -36,7 +36,7 @@ Millions of home cooks open the fridge, see a handful of ingredients, and have n
 | D | Social Community | Likes, comments, ratings, favorites, "I Tried This", reports, testimonials feed | 5 |
 | E | Weekly Meal Planner | Day × slot grid, servings, history, weekly nutrition summary | 6 |
 | F | Automatic Grocery List | Ingredient aggregation, unit merging, grouped check-off, export (.txt/.csv/print) | 6 |
-| M | Cloud Kitchen Marketplace | Browse kitchens, category menus, saved structured addresses, COD checkout, live order tracking + timeline, verified dish reviews + owner replies, self-service kitchen onboarding with admin approval, owner kitchen/dish management, admin panel with user management + stats + reviews/reports moderation queue (leader feedback) | 9 |
+| M | Cloud Kitchen Marketplace | Browse kitchens, category menus, saved structured addresses, COD checkout with optional Razorpay/UPI online payment, live order tracking + timeline, order status and new-order notifications/emails, verified dish reviews + owner replies, self-service kitchen onboarding with admin approval, owner kitchen/dish management, admin panel with user management + stats + reviews/reports moderation queue (leader feedback); email verification + password reset | 9 |
 | — | Curated Indian Collection | 75 authentic Indian dishes (25 breakfast / 25 lunch / 25 dinner) with licensed Wikimedia Commons photos, nutrition, and seeded ratings, likes, comments & cooked attempts | 7 |
 | — | Advanced (optional) | AI recipe generator, image recognition, nutrition, smart cooking mode, Hindi | 8 |
 
@@ -50,7 +50,7 @@ Full details: **[docs/FEATURES.md](docs/FEATURES.md)**
 | Design system | "Harvest & Sage" — Playfair Display + DM Sans, forest/cream/terracotta ([docs/DESIGN.md](docs/DESIGN.md)) |
 | Backend | NestJS + TypeScript + REST + JWT + `@nestjs/ai` (Gemini → AI Kitchen Assistant) |
 | Database | PostgreSQL + Prisma ORM |
-| Images | Local disk `/uploads/…` (Cloudinary planned for deploy phase) |
+| Images | Cloudinary when configured, with local `/uploads/…` fallback for development |
 | Local infra | Docker Compose (PostgreSQL) |
 
 Full rationale: **[docs/TECH_STACK.md](docs/TECH_STACK.md)**
@@ -78,6 +78,8 @@ Seeded by `pnpm seed` (password for all demo accounts: `Demo1234!`):
 | [docs/TECH_STACK.md](docs/TECH_STACK.md) | Technology choices with rationale and rejected alternatives |
 | [docs/DESIGN.md](docs/DESIGN.md) | **Binding UI/UX design system** — palette, typography, page specs, component library, Tailwind tokens |
 | [docs/IMAGE_CREDITS.md](docs/IMAGE_CREDITS.md) | Attribution, license, and source links for the 75 curated Indian recipe cover photos |
+| [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) | Production deployment guide — Vercel, Render, environment variables, cookies, migrations, email, payments, monitoring, backups |
+| [docs/PILOT.md](docs/PILOT.md) | Pilot launch gate, smoke test, weekly metrics, SQL queries, and incident runbook |
 | [docs/ROADMAP.md](docs/ROADMAP.md) | Phase-by-phase development plan, dependencies, definition of done |
 
 ## Project Structure

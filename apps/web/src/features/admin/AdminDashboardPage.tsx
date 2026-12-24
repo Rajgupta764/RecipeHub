@@ -96,6 +96,20 @@ function SummaryCard({
   );
 }
 
+function SectionError({ message, onRetry }: { message: string; onRetry: () => void }) {
+  return (
+    <div
+      role="alert"
+      className="flex flex-wrap items-center justify-between gap-3 rounded-card border border-terracotta/20 bg-terracotta/5 px-4 py-3 text-sm text-terracotta"
+    >
+      <span>{message}</span>
+      <Button size="sm" variant="outline" onClick={onRetry}>
+        Retry
+      </Button>
+    </div>
+  );
+}
+
 /** Global admin panel: stats, kitchen moderation, users and all orders. */
 export function AdminDashboardPage() {
   const navigate = useNavigate();
@@ -363,13 +377,7 @@ export function AdminDashboardPage() {
     ordersQuery.isLoading ||
     reportsQuery.isLoading ||
     reviewsQuery.isLoading;
-  const hasError =
-    statsQuery.isError ||
-    kitchensQuery.isError ||
-    usersQuery.isError ||
-    ordersQuery.isError ||
-    reportsQuery.isError ||
-    reviewsQuery.isError;
+  const moderationHasError = reportsQuery.isError || reviewsQuery.isError;
   const query = userSearch.trim().toLowerCase();
   const filteredUsers = users.filter(
     (account) =>
@@ -410,60 +418,57 @@ export function AdminDashboardPage() {
             <Skeleton className="h-48 w-full rounded-card" />
             <Skeleton className="h-48 w-full rounded-card" />
           </div>
-        ) : hasError ? (
-          <EmptyState
-            icon={<ShieldCheck className="h-10 w-10" aria-hidden />}
-            title="Couldn't load the admin panel"
-            description="Something went wrong fetching marketplace data — try again."
-            actionLabel="Retry"
-            onAction={() => {
-              statsQuery.refetch();
-              kitchensQuery.refetch();
-              usersQuery.refetch();
-              ordersQuery.refetch();
-              reportsQuery.refetch();
-              reviewsQuery.refetch();
-            }}
-          />
         ) : (
           <div className="space-y-10">
             {/* Summary */}
-            <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              <SummaryCard
-                label="Users"
-                value={stats?.users ?? 0}
-                hint={`${stats?.bannedUsers ?? 0} banned`}
+            {statsQuery.isError ? (
+              <SectionError
+                message="Summary stats couldn't load."
+                onRetry={() => void statsQuery.refetch()}
               />
-              <SummaryCard
-                label="Kitchens"
-                value={stats?.kitchens ?? 0}
-                hint={`${stats?.pendingKitchens ?? 0} awaiting review`}
-              />
-              <SummaryCard
-                label="Open now"
-                value={stats?.openKitchens ?? 0}
-                hint={`${stats?.dishes ?? 0} dishes across all menus`}
-                tone="text-veg"
-              />
-              <SummaryCard label="Orders" value={stats?.orders ?? 0} />
-              <SummaryCard
-                label="Active orders"
-                value={stats?.activeOrders ?? 0}
-                tone="text-terracotta"
-              />
-              <SummaryCard
-                label="Delivered revenue"
-                value={formatINR(stats?.deliveredRevenueCents ?? 0)}
-                hint="Cash on delivery, completed orders"
-                tone="text-accent-green"
-              />
-            </section>
+            ) : (
+              <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                <SummaryCard
+                  label="Users"
+                  value={stats?.users ?? 0}
+                  hint={`${stats?.bannedUsers ?? 0} banned`}
+                />
+                <SummaryCard
+                  label="Kitchens"
+                  value={stats?.kitchens ?? 0}
+                  hint={`${stats?.pendingKitchens ?? 0} awaiting review`}
+                />
+                <SummaryCard
+                  label="Open now"
+                  value={stats?.openKitchens ?? 0}
+                  hint={`${stats?.dishes ?? 0} dishes across all menus`}
+                  tone="text-veg"
+                />
+                <SummaryCard label="Orders" value={stats?.orders ?? 0} />
+                <SummaryCard
+                  label="Active orders"
+                  value={stats?.activeOrders ?? 0}
+                  tone="text-terracotta"
+                />
+                <SummaryCard
+                  label="Delivered revenue"
+                  value={formatINR(stats?.deliveredRevenueCents ?? 0)}
+                  hint="Cash on delivery, completed orders"
+                  tone="text-accent-green"
+                />
+              </section>
+            )}
 
             {/* Kitchens */}
             <section>
               <h2 className="font-heading text-2xl font-semibold text-forest-deep">Kitchens</h2>
               <div className="mt-4 space-y-4">
-                {kitchens.length === 0 ? (
+                {kitchensQuery.isError ? (
+                  <SectionError
+                    message="Kitchens couldn't load."
+                    onRetry={() => void kitchensQuery.refetch()}
+                  />
+                ) : kitchens.length === 0 ? (
                   <EmptyState
                     icon={<Store className="h-10 w-10" aria-hidden />}
                     title="No kitchens yet"
@@ -639,6 +644,17 @@ export function AdminDashboardPage() {
                 </div>
               )}
 
+              {moderationHasError ? (
+                <div className="mt-5">
+                  <SectionError
+                    message="Reports or dish reviews couldn't load."
+                    onRetry={() => {
+                      if (reportsQuery.isError) void reportsQuery.refetch();
+                      if (reviewsQuery.isError) void reviewsQuery.refetch();
+                    }}
+                  />
+                </div>
+              ) : (
               <div className="mt-5 grid gap-6 xl:grid-cols-2">
                 <div>
                   <h3 className="font-heading text-xl font-semibold text-forest-deep">Reports</h3>
@@ -835,6 +851,7 @@ export function AdminDashboardPage() {
                   )}
                 </div>
               </div>
+              )}
             </section>
 
             {/* Users */}
@@ -858,7 +875,14 @@ export function AdminDashboardPage() {
                   className="w-full rounded-full border border-forest/10 bg-card py-2 pl-9 pr-4 text-sm text-ink-deep outline-none placeholder:text-muted-grey/70 focus:ring-2 focus:ring-accent-green"
                 />
               </div>
-              {filteredUsers.length === 0 ? (
+              {usersQuery.isError ? (
+                <div className="mt-4">
+                  <SectionError
+                    message="Users couldn't load."
+                    onRetry={() => void usersQuery.refetch()}
+                  />
+                </div>
+              ) : filteredUsers.length === 0 ? (
                 <div className="mt-4">
                   <EmptyState
                     icon={<Users className="h-10 w-10" aria-hidden />}
@@ -982,7 +1006,14 @@ export function AdminDashboardPage() {
                 })}
               </div>
 
-              {filteredOrders.length === 0 ? (
+              {ordersQuery.isError ? (
+                <div className="mt-4">
+                  <SectionError
+                    message="Orders couldn't load."
+                    onRetry={() => void ordersQuery.refetch()}
+                  />
+                </div>
+              ) : filteredOrders.length === 0 ? (
                 <div className="mt-4">
                   <EmptyState
                     icon={<ReceiptText className="h-10 w-10" aria-hidden />}

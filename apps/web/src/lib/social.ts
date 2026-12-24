@@ -29,13 +29,21 @@ export interface AttemptView {
   recipe?: { title: string; slug: string };
 }
 
-export type NotificationType = 'LIKE' | 'COMMENT' | 'RATING' | 'ATTEMPT' | 'FOLLOW';
+export type NotificationType =
+  | 'LIKE'
+  | 'COMMENT'
+  | 'RATING'
+  | 'ATTEMPT'
+  | 'FOLLOW'
+  | 'ORDER_STATUS'
+  | 'NEW_ORDER';
 
 export interface NotificationView {
   id: string;
   type: NotificationType;
   actor: { name: string; username: string; avatarUrl: string | null };
   recipe?: { title: string; slug: string };
+  order?: { id: string; kitchenName: string; status: string };
   stars?: number;
   createdAt: string;
 }

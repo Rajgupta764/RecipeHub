@@ -11,13 +11,16 @@ import {
   fetchOrder,
   formatINR,
   formatOrderTime,
+  initiateOrderPayment,
   STATUS_ACTIONS,
   STATUS_FLOW,
   STATUS_LABELS,
   updateOrderStatus,
+  verifyOrderPayment,
   type OrderStatus,
   type OrderStatusHistoryEntry,
 } from '../../lib/marketplace';
+import { openRazorpayCheckout } from '../../lib/razorpay';
 import { useAuth } from '../auth/authStore';
 import { OrderReviews } from './OrderReviews';
 import { StatusPill } from './StatusPill';
@@ -111,6 +114,39 @@ export function OrderDetailPage() {
   });
 
   const order = orderQuery.data;
+
+  const paymentMutation = useMutation({
+    mutationFn: async () => {
+      if (!order) throw new Error('Order not found');
+      const payment = await initiateOrderPayment(order.id);
+      const checkout = await openRazorpayCheckout(payment, {
+        name: order.deliveryAddress.fullName,
+        contact: order.deliveryAddress.phone ?? undefined,
+      });
+      if (!checkout) return null;
+      return verifyOrderPayment(order.id, {
+        razorpayOrderId: checkout.razorpay_order_id,
+        razorpayPaymentId: checkout.razorpay_payment_id,
+        razorpaySignature: checkout.razorpay_signature,
+      });
+    },
+    onSuccess: (result) => {
+      if (!result) {
+        toast('Payment cancelled — you can retry from this page');
+        return;
+      }
+      queryClient.invalidateQueries({ queryKey: ['order', id] });
+      queryClient.invalidateQueries({ queryKey: ['my-orders'] });
+      queryClient.invalidateQueries({ queryKey: ['kitchen-orders'] });
+      queryClient.invalidateQueries({ queryKey: ['admin-orders'] });
+      toast('Payment successful — order confirmed');
+    },
+    onError: (err) => {
+      toast(getErrorMessage(err), 'error');
+      queryClient.invalidateQueries({ queryKey: ['order', id] });
+    },
+  });
+
   const isOwner = order !== undefined && user?.username === order.kitchen.ownerUsername;
   const isAdmin = user?.role === 'ADMIN';
   const isCustomer = order !== undefined && user?.username === order.customer.username;
@@ -145,6 +181,17 @@ export function OrderDetailPage() {
   const address = order.deliveryAddress;
   const cityLine = [address.city, address.state].filter(Boolean).join(', ');
   const cancelledAt = order.history.find((entry) => entry.status === 'CANCELLED')?.at;
+  const paymentLabel =
+    order.paymentMethod === 'ONLINE'
+      ? order.paymentStatus === 'PAID'
+        ? 'paid online'
+        : 'online payment pending'
+      : 'cash on delivery';
+  const canPay =
+    isCustomer &&
+    order.paymentMethod === 'ONLINE' &&
+    order.paymentStatus !== 'PAID' &&
+    order.status === 'PLACED';
 
   return (
     <>
@@ -156,7 +203,7 @@ export function OrderDetailPage() {
             <span className="italic text-accent-green">{order.kitchen.name}</span>
           </>
         }
-        description={`Placed ${formatOrderTime(order.placedAt)} · cash on delivery · ${formatINR(
+        description={`Placed ${formatOrderTime(order.placedAt)} · ${paymentLabel} · ${formatINR(
           order.totalCents,
         )}`}
         crumbs={[{ label: 'Orders', to: isAdmin ? '/admin' : isOwner ? '/kitchen' : '/orders' }, { label: 'Order' }]}
@@ -193,7 +240,9 @@ export function OrderDetailPage() {
                   <div>
                     <p className="font-semibold">This order was cancelled.</p>
                     <p className="mt-0.5">
-                      Nothing was charged — cash on delivery.
+                      {order.paymentMethod === 'ONLINE' && order.paymentStatus === 'PAID'
+                        ? 'Your online payment was received — contact support for a refund.'
+                        : 'No payment was collected.'}
                       {cancelledAt ? ` Cancelled ${formatOrderTime(cancelledAt)}.` : ''}
                     </p>
                   </div>
@@ -202,6 +251,36 @@ export function OrderDetailPage() {
                 <OrderStepper status={order.status} history={order.history} />
               )}
             </div>
+
+            {canPay && (
+              <div className="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-xl bg-tint px-4 py-3">
+                <div>
+                  <p className="text-sm font-semibold text-forest-deep">
+                    Complete your online payment
+                  </p>
+                  <p className="mt-0.5 text-xs text-muted-grey">
+                    The kitchen can accept your order once payment succeeds.
+                  </p>
+                </div>
+                <Button
+                  size="sm"
+                  variant="accent"
+                  loading={paymentMutation.isPending}
+                  onClick={() => paymentMutation.mutate()}
+                >
+                  Pay now · {formatINR(order.totalCents)}
+                </Button>
+              </div>
+            )}
+
+            {order.paymentMethod === 'ONLINE' &&
+              order.paymentStatus !== 'PAID' &&
+              order.status === 'PLACED' &&
+              canManage && (
+                <p className="mt-4 rounded-xl bg-terracotta/10 px-4 py-2.5 text-xs text-terracotta">
+                  Payment is pending. The order can be accepted after the customer completes payment.
+                </p>
+              )}
 
             {order.nextStatuses.length > 0 && (
               <div className="mt-6 flex flex-wrap gap-3 border-t border-line pt-5">
@@ -244,7 +323,7 @@ export function OrderDetailPage() {
                 <dd className="text-ink-deep">{formatINR(order.deliveryFeeCents)}</dd>
               </div>
               <div className="flex justify-between pt-1 text-base font-semibold text-forest-deep">
-                <dt>Total (cash on delivery)</dt>
+                <dt>Total ({paymentLabel})</dt>
                 <dd>{formatINR(order.totalCents)}</dd>
               </div>
             </dl>

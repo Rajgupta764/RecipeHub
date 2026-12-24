@@ -129,6 +129,7 @@ describe('UsersService', () => {
         isBanned: false,
         banReason: null,
         bannedAt: null,
+        emailVerifiedAt: null,
         createdAt: new Date(),
         updatedAt: new Date(),
       };

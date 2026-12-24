@@ -1,6 +1,3 @@
-import { randomUUID } from 'node:crypto';
-import { existsSync, mkdirSync, unlinkSync } from 'node:fs';
-import { join } from 'node:path';
 import {
   BadRequestException,
   Body,
@@ -18,22 +15,14 @@ import {
 import { FileInterceptor } from '@nestjs/platform-express';
 import { ApiBearerAuth, ApiConsumes, ApiTags } from '@nestjs/swagger';
 import { Authenticate, CurrentUser, Public } from '@nestjs/authentication';
-import { diskStorage } from 'multer';
 import type { Express } from 'express';
 import type { User } from '../auth/auth-types.js';
 import { RecipesService } from '../recipes/recipes.service.js';
 import { ListRecipesQueryDto } from '../recipes/dto/list-recipes.query.js';
+import { IMAGE_UPLOAD_OPTIONS } from '../storage/image-upload.js';
+import { StorageService } from '../storage/storage.service.js';
 import { UpdateUserDto } from './dto/update-user.dto.js';
 import { UsersService } from './users.service.js';
-
-const AVATARS_DIR = join(process.cwd(), 'uploads', 'avatars');
-mkdirSync(AVATARS_DIR, { recursive: true });
-
-const ALLOWED_IMAGE_TYPES: Record<string, string> = {
-  'image/jpeg': '.jpg',
-  'image/png': '.png',
-  'image/webp': '.webp',
-};
 
 @ApiTags('users')
 @ApiBearerAuth()
@@ -42,6 +31,7 @@ export class UsersController {
   constructor(
     private readonly users: UsersService,
     private readonly recipes: RecipesService,
+    private readonly storage: StorageService,
   ) {}
 
   // "me" routes first: ":username" would otherwise swallow them.
@@ -70,44 +60,21 @@ export class UsersController {
 
   @Post('me/avatar')
   @ApiConsumes('multipart/form-data')
-  @UseInterceptors(
-    FileInterceptor('file', {
-      storage: diskStorage({
-        destination: AVATARS_DIR,
-        filename: (_req, file, cb) => {
-          const ext = ALLOWED_IMAGE_TYPES[file.mimetype];
-          cb(null, `${randomUUID()}${ext}`);
-        },
-      }),
-      limits: { fileSize: 5 * 1024 * 1024 },
-      fileFilter: (_req, file, cb) => {
-        if (!ALLOWED_IMAGE_TYPES[file.mimetype]) {
-          cb(new BadRequestException('Only jpeg, png or webp images are allowed'), false);
-          return;
-        }
-        cb(null, true);
-      },
-    }),
-  )
+  @UseInterceptors(FileInterceptor('file', IMAGE_UPLOAD_OPTIONS))
   async uploadAvatar(
     @CurrentUser() user: User,
     @UploadedFile() file?: Express.Multer.File,
   ): Promise<{ avatarUrl: string }> {
     if (!file) throw new BadRequestException('File is required');
-    const avatarUrl = `/uploads/avatars/${file.filename}`;
-    const previous = user.avatarUrl;
-    const result = await this.users.setAvatar(user.id, avatarUrl);
-    if (previous?.startsWith('/uploads/avatars/')) {
-      const oldPath = join(process.cwd(), previous);
-      if (existsSync(oldPath)) {
-        try {
-          unlinkSync(oldPath);
-        } catch {
-          // best effort: a stale file is harmless
-        }
-      }
+    const avatarUrl = await this.storage.saveImage(file, 'avatars', 'avatar');
+    try {
+      const result = await this.users.setAvatar(user.id, avatarUrl);
+      await this.storage.removeImage(user.avatarUrl);
+      return result;
+    } catch (error) {
+      await this.storage.removeImage(avatarUrl);
+      throw error;
     }
-    return result;
   }
 
   /** DESIGN §5.6 — a cook's public recipes (profile tab). */

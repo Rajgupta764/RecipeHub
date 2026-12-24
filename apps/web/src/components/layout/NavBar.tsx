@@ -75,21 +75,40 @@ const notificationIcons: Record<NotificationView['type'], typeof Bell> = {
   RATING: Star,
   ATTEMPT: Camera,
   FOLLOW: UserPlus,
+  ORDER_STATUS: ReceiptText,
+  NEW_ORDER: ReceiptText,
+};
+
+const orderStatusLabels: Record<string, string> = {
+  PLACED: 'placed',
+  ACCEPTED: 'accepted',
+  PREPARING: 'preparing',
+  READY: 'ready',
+  OUT_FOR_DELIVERY: 'out for delivery',
+  DELIVERED: 'delivered',
+  CANCELLED: 'cancelled',
 };
 
 function notificationText(notification: NotificationView): string {
   const recipePart = notification.recipe ? `“${notification.recipe.title}”` : 'your recipe';
+  const orderPart = notification.order?.kitchenName ?? 'your order';
   switch (notification.type) {
     case 'LIKE':
       return `${notification.actor.name} liked ${recipePart}`;
     case 'COMMENT':
       return `${notification.actor.name} commented on ${recipePart}`;
     case 'RATING':
-      return `${notification.actor.name} rated ${recipePart} ${notification.stars}★`;
+      return `${notification.actor.name} rated ${recipePart} ${notification.stars}★.`;
     case 'ATTEMPT':
       return `${notification.actor.name} tried ${recipePart}`;
     case 'FOLLOW':
       return `${notification.actor.name} started following you`;
+    case 'ORDER_STATUS': {
+      const status = orderStatusLabels[notification.order?.status ?? ''] ?? 'updated';
+      return `Your order at ${orderPart} is ${status}`;
+    }
+    case 'NEW_ORDER':
+      return `${notification.actor.name} placed an order at ${orderPart}`;
   }
 }
 
@@ -151,9 +170,11 @@ function NotificationBell() {
             <ul>
               {items.map((notification) => {
                 const Icon = notificationIcons[notification.type];
-                const to = notification.recipe
-                  ? `/recipes/${notification.recipe.slug}`
-                  : `/profile/${notification.actor.username}`;
+                const to = notification.order
+                  ? `/orders/${notification.order.id}`
+                  : notification.recipe
+                    ? `/recipes/${notification.recipe.slug}`
+                    : `/profile/${notification.actor.username}`;
                 return (
                   <li key={notification.id} className="border-b border-forest/10 last:border-0">
                     <Link
