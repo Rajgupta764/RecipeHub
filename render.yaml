@@ -4,12 +4,14 @@
     runtime: node
     rootDir: .
     plan: free
-    buildCommand: npm install -g pnpm@9.15.9 && pnpm install --frozen-lockfile && pnpm --filter api exec prisma generate && pnpm --filter api build
-    startCommand: npm install -g pnpm@9.15.9 && pnpm --filter api exec prisma migrate deploy && pnpm --filter api start:prod
+    buildCommand: npx --yes pnpm@9.15.9 install --frozen-lockfile && npx --yes pnpm@9.15.9 --filter api exec prisma generate && npx --yes pnpm@9.15.9 --filter api build
+    startCommand: npx --yes pnpm@9.15.9 --filter api exec prisma migrate deploy && npx --yes pnpm@9.15.9 --filter api start:prod
     healthCheckPath: /api/v1/health
     envVars:
       - key: NODE_ENV
         value: production
+      - key: NODE_VERSION
+        value: 24.24.0
       - key: DATABASE_URL
         sync: false
       - key: JWT_ACCESS_SECRET
