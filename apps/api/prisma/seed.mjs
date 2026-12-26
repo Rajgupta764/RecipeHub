@@ -1182,11 +1182,10 @@ const mondayMs = (() => {
 const dayStr = (offset) => new Date(mondayMs + offset * 86400000).toISOString().slice(0, 10);
 const weekStart = dayStr(0);
 
-// Every demo user gets a full 7-day, 3-slot week: 21 distinct dishes drawn from
+// Every demo cook gets a full 7-day, 3-slot week: 21 distinct dishes drawn from
 // their slot's category (breakfast/lunch/dinner), rotated per user so no two
 // accounts share the same day, with a natural veg + non-veg mix.
-const recipeByTitle = new Map(recipes.map((r) => [r.title, r]));
-const planUsers = ['rajgupta', 'demo_chef', 'demo_baker', 'demo_grill'];
+const planUsers = ['demo_chef', 'demo_baker', 'demo_grill'];
 const PLAN_SLOTS = [
   ['BREAKFAST', 'Breakfast'],
   ['LUNCH', 'Lunch'],
@@ -1203,7 +1202,7 @@ const poolByCategory = new Map(
 for (const [category, pool] of poolByCategory) {
   if (pool.length < 7) throw new Error(`Not enough ${category} recipes for a varied week`);
 }
-const userOffsets = [0, 5, 10, 15];
+const userOffsets = [0, 5, 10];
 const planEntriesByUser = new Map();
 planUsers.forEach((username, userIndex) => {
   const offset = userOffsets[userIndex];
@@ -1286,7 +1285,7 @@ const dishById = new Map(DISHES.map((d) => [d[0], d]));
 const DELIVERY_FEE_CENTS = 2500;
 const SAMPLE_ORDER = {
   id: 'seed_order_1',
-  username: 'rajgupta',
+  username: 'demo_baker',
   kitchenId: 'seed_kitchen_spice',
   status: 'PREPARING',
   address: 'Flat 302, Lake View Apartments, Koramangala 5th Block, Bengaluru, Karnataka 560034',

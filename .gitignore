@@ -42,3 +42,4 @@ pgdata/
 
 # Misc
 *.local
+.neon
