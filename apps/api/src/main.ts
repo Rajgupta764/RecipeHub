@@ -1,3 +1,4 @@
+import { resolve } from 'node:path';
 import { UnprocessableEntityException, ValidationPipe } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import type { NestExpressApplication } from '@nestjs/platform-express';
@@ -32,7 +33,9 @@ async function bootstrap(): Promise<void> {
   app.use(helmet({ crossOriginResourcePolicy: { policy: 'cross-origin' } }));
   app.use(requestLogger);
   app.use(cookieParser());
-  app.useStaticAssets(`${process.cwd()}/uploads`, { prefix: '/uploads/' });
+  // Runtime uploads first; committed seed covers remain available on ephemeral hosts.
+  app.useStaticAssets(resolve(process.cwd(), 'uploads'), { prefix: '/uploads/' });
+  app.useStaticAssets(resolve(process.cwd(), 'seed-assets'), { prefix: '/uploads/' });
   app.enableCors({
     origin: process.env.CORS_ORIGIN?.split(',').map((o) => o.trim()) ?? 'http://localhost:5173',
     credentials: true,

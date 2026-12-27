@@ -106,8 +106,9 @@ export class StorageService {
   /** Best-effort cleanup for both local uploads and our Cloudinary assets. */
   async removeImage(url: string | null | undefined): Promise<void> {
     if (!url) return;
-    if (url.startsWith('/uploads/')) {
-      this.removeLocal(url);
+    const localPath = this.localUploadPath(url);
+    if (localPath) {
+      this.removeLocal(localPath);
       return;
     }
     const cloud = this.cloudinaryConfig();
@@ -137,6 +138,16 @@ export class StorageService {
       }
     } catch (error) {
       this.logger.warn(`Cloudinary delete failed for ${publicId}: ${String(error)}`);
+    }
+  }
+
+  private localUploadPath(url: string): string | null {
+    if (url.startsWith('/uploads/')) return url;
+    try {
+      const parsed = new URL(url);
+      return parsed.pathname.startsWith('/uploads/') ? parsed.pathname : null;
+    } catch {
+      return null;
     }
   }
 

@@ -1,11 +1,32 @@
 import axios, { AxiosError } from 'axios';
 
 export const API_URL = import.meta.env.VITE_API_URL ?? 'http://localhost:3000/api/v1';
+export const API_ORIGIN = API_URL.replace(/\/api\/v1\/?$/, '');
 
 export const api = axios.create({
   baseURL: API_URL,
   withCredentials: true,
 });
+
+/** Local uploads are stored as `/uploads/...`; resolve them against the API
+ *  origin because the web app is served from a different origin in production. */
+export function resolveMediaUrls<T>(value: T): T {
+  if (typeof value === 'string') {
+    return (value.startsWith('/uploads/') ? `${API_ORIGIN}${value}` : value) as T;
+  }
+  if (Array.isArray(value)) {
+    return value.map((item) => resolveMediaUrls(item)) as T;
+  }
+  if (value && typeof value === 'object') {
+    return Object.fromEntries(
+      Object.entries(value as Record<string, unknown>).map(([key, item]) => [
+        key,
+        resolveMediaUrls(item),
+      ]),
+    ) as T;
+  }
+  return value;
+}
 
 let accessToken: string | null = null;
 
@@ -109,7 +130,10 @@ export function refreshSession(): Promise<RefreshOutcome> {
 }
 
 api.interceptors.response.use(
-  (res) => res,
+  (res) => {
+    if (res.data !== undefined) res.data = resolveMediaUrls(res.data);
+    return res;
+  },
   async (error: AxiosError) => {
     const original = error.config;
     const status = error.response?.status;

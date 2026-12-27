@@ -74,7 +74,10 @@ cooked-attempt photos, kitchen covers and dish photos upload to Cloudinary under
 Without Cloudinary credentials, uploads fall back to `apps/api/uploads` for local
 development. That directory is ephemeral on Render's default filesystem, so do
 not rely on it in production. The API still serves `/uploads/*` for seeded and
-already-stored local files.
+already-stored local files. Committed demo recipe covers live in
+`apps/api/seed-assets/covers` and are served from `/uploads/covers/*` as a
+fallback, so seeded recipe images work on ephemeral hosts. User-uploaded images
+still require Cloudinary in production.
 
 ## 5. Email and order notifications
 

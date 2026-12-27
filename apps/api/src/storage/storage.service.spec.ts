@@ -27,6 +27,19 @@ describe('StorageService', () => {
     expect(existsSync(filePath)).toBe(false);
   });
 
+  it('removes local files referenced by an absolute API URL', async () => {
+    vi.stubEnv('CLOUDINARY_CLOUD_NAME', '');
+    vi.stubEnv('CLOUDINARY_API_KEY', '');
+    vi.stubEnv('CLOUDINARY_API_SECRET', '');
+    const storage = new StorageService();
+
+    const url = await storage.saveImage({ buffer: PNG, mimetype: 'image/png' }, 'avatars', 'abs');
+    const filePath = resolve(process.cwd(), url.replace(/^\/+/, ''));
+
+    await storage.removeImage(`https://recipehub-api.example.com${url}`);
+    expect(existsSync(filePath)).toBe(false);
+  });
+
   it('rejects empty or unsupported image uploads', async () => {
     const storage = new StorageService();
     await expect(
