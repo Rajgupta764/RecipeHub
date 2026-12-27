@@ -6,6 +6,7 @@ import { useForm } from 'react-hook-form';
 import { Link, useParams } from 'react-router-dom';
 import { z } from 'zod';
 import { useAuth } from '../auth/authStore';
+import { AccountSettings } from './AccountSettings';
 import { Button } from '../../components/ui/Button';
 import { EmptyState } from '../../components/ui/EmptyState';
 import { RecipeCard } from '../../components/ui/RecipeCard';
@@ -208,7 +209,7 @@ export function ProfilePage() {
   const isOwner = authUser?.username === username;
   const [editing, setEditing] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
-  const [tab, setTab] = useState<'recipes' | 'saved' | 'attempts'>('recipes');
+  const [tab, setTab] = useState<'recipes' | 'saved' | 'attempts' | 'security'>('recipes');
   const [lastUsername, setLastUsername] = useState(username);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -551,6 +552,7 @@ export function ProfilePage() {
             ? [
                 { key: 'recipes' as const, label: 'Recipes' },
                 { key: 'saved' as const, label: 'Saved' },
+                { key: 'security' as const, label: 'Account & security' },
               ]
             : [
                 { key: 'recipes' as const, label: 'Recipes' },
@@ -581,6 +583,7 @@ export function ProfilePage() {
           {tab === 'recipes' && username && <ProfileRecipes username={username} />}
           {tab === 'saved' && isOwner && <SavedRecipes />}
           {tab === 'attempts' && username && <UserAttempts username={username} />}
+          {tab === 'security' && isOwner && <AccountSettings />}
         </div>
       </div>
       </div>

@@ -42,7 +42,24 @@ export class MailService {
         'Open this link to choose a new password (valid for 1 hour):',
         link,
         '',
-        'If you did not request a reset, ignore this email — your password has not changed.',
+        'If you did not request a reset, ignore this email �?" your password has not changed.',
+      ].join('\n'),
+    });
+  }
+
+  async sendEmailChange(to: string, token: string): Promise<boolean> {
+    const link = this.appUrl(`/confirm-email-change?token=${encodeURIComponent(token)}`);
+    return this.send({
+      to,
+      subject: 'Confirm your new RecipeHub email',
+      text: [
+        'We received a request to change the email address on your RecipeHub account.',
+        '',
+        'Open this link to confirm your new email address (valid for 1 hour):',
+        link,
+        '',
+        'Your current email stays active until you confirm this link.',
+        'If you did not request this change, ignore this email and consider changing your password.',
       ].join('\n'),
     });
   }

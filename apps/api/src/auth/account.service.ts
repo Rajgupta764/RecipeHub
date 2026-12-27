@@ -1,5 +1,11 @@
 import { createHash, randomBytes } from 'node:crypto';
-import { BadRequestException, Injectable, Logger } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  Injectable,
+  Logger,
+  ServiceUnavailableException,
+} from '@nestjs/common';
 import { PasswordHasher } from '@nestjs/authentication';
 import type { AccountTokenType } from '../generated/prisma/client.js';
 import { MailService } from '../mail/mail.service.js';
@@ -7,6 +13,7 @@ import { PrismaService } from '../prisma/prisma.service.js';
 
 const VERIFICATION_TTL_MS = 24 * 60 * 60 * 1000;
 const RESET_TTL_MS = 60 * 60 * 1000;
+const EMAIL_CHANGE_TTL_MS = 60 * 60 * 1000;
 
 function hashToken(raw: string): string {
   return createHash('sha256').update(raw).digest('hex');
@@ -117,10 +124,121 @@ export class AccountService {
     });
   }
 
+  async changePassword(
+    userId: string,
+    currentPassword: string,
+    newPassword: string,
+  ): Promise<void> {
+    const user = await this.prisma.user.findUnique({
+      where: { id: userId },
+      select: { id: true, passwordHash: true },
+    });
+    if (!user) throw new BadRequestException('Account not found');
+    const valid = await this.passwordHasher.verify(currentPassword, user.passwordHash);
+    if (!valid) throw new BadRequestException('Current password is incorrect');
+    const passwordHash = await this.passwordHasher.hash(newPassword);
+    const now = new Date();
+    await this.prisma.$transaction(async (tx) => {
+      await tx.user.update({ where: { id: userId }, data: { passwordHash } });
+      await tx.accountToken.updateMany({
+        where: { userId, type: 'PASSWORD_RESET', usedAt: null },
+        data: { usedAt: now },
+      });
+      await tx.refreshToken.updateMany({
+        where: { userId, revoked: false },
+        data: { revoked: true },
+      });
+    });
+  }
+
+  async requestEmailChange(
+    userId: string,
+    currentPassword: string,
+    newEmail: string,
+  ): Promise<void> {
+    const user = await this.prisma.user.findUnique({
+      where: { id: userId },
+      select: { id: true, email: true, passwordHash: true },
+    });
+    if (!user) throw new BadRequestException('Account not found');
+    const valid = await this.passwordHasher.verify(currentPassword, user.passwordHash);
+    if (!valid) throw new BadRequestException('Current password is incorrect');
+
+    const target = newEmail.trim().toLowerCase();
+    if (target === user.email.toLowerCase()) {
+      throw new BadRequestException('New email must be different from your current email');
+    }
+    const existing = await this.prisma.user.findUnique({
+      where: { email: target },
+      select: { id: true },
+    });
+    if (existing) throw new ConflictException('Email already registered');
+
+    const raw = await this.issueToken(userId, 'EMAIL_CHANGE', EMAIL_CHANGE_TTL_MS, target);
+    const sent = await this.mail.sendEmailChange(target, raw);
+    if (!sent) {
+      throw new ServiceUnavailableException(
+        'Could not send verification email right now. Please try again later.',
+      );
+    }
+  }
+
+  async confirmEmailChange(
+    rawToken: string,
+  ): Promise<{ email: string; emailVerifiedAt: Date }> {
+    const token = await this.findUsableToken(rawToken, 'EMAIL_CHANGE');
+    if (!token.newEmail) {
+      throw new BadRequestException('Invalid or expired email change link');
+    }
+    const email = token.newEmail;
+    const now = new Date();
+    try {
+      return await this.prisma.$transaction(async (tx) => {
+        const consumed = await tx.accountToken.updateMany({
+          where: { id: token.id, usedAt: null, expiresAt: { gt: now } },
+          data: { usedAt: now },
+        });
+        if (consumed.count !== 1) {
+          throw new BadRequestException('Invalid or expired email change link');
+        }
+        const existing = await tx.user.findUnique({
+          where: { email },
+          select: { id: true },
+        });
+        if (existing && existing.id !== token.userId) {
+          throw new ConflictException('Email already registered');
+        }
+        const updated = await tx.user.update({
+          where: { id: token.userId },
+          data: { email, emailVerifiedAt: now },
+          select: { email: true, emailVerifiedAt: true },
+        });
+        await tx.accountToken.updateMany({
+          where: {
+            userId: token.userId,
+            type: { in: ['EMAIL_CHANGE', 'EMAIL_VERIFICATION'] },
+            usedAt: null,
+          },
+          data: { usedAt: now },
+        });
+        return {
+          email: updated.email,
+          emailVerifiedAt: updated.emailVerifiedAt ?? now,
+        };
+      });
+    } catch (error) {
+      if (isUniqueViolation(error)) {
+        throw new ConflictException('Email already registered');
+      }
+      throw error;
+    }
+  }
+
   private async issueToken(
     userId: string,
     type: AccountTokenType,
     ttlMs: number,
+    newEmail?: string,
   ): Promise<string> {
     const raw = randomBytes(32).toString('hex');
     const now = new Date();
@@ -137,6 +255,7 @@ export class AccountService {
           userId,
           type,
           tokenHash: hashToken(raw),
+          newEmail,
           expiresAt: new Date(now.getTime() + ttlMs),
         },
       }),
@@ -147,7 +266,14 @@ export class AccountService {
   private async findUsableToken(rawToken: string, type: AccountTokenType) {
     const token = await this.prisma.accountToken.findUnique({
       where: { tokenHash: hashToken(rawToken) },
-      select: { id: true, userId: true, type: true, usedAt: true, expiresAt: true },
+      select: {
+        id: true,
+        userId: true,
+        type: true,
+        newEmail: true,
+        usedAt: true,
+        expiresAt: true,
+      },
     });
     if (
       !token ||
@@ -158,9 +284,20 @@ export class AccountService {
       throw new BadRequestException(
         type === 'PASSWORD_RESET'
           ? 'Invalid or expired reset link'
-          : 'Invalid or expired verification link',
+          : type === 'EMAIL_CHANGE'
+            ? 'Invalid or expired email change link'
+            : 'Invalid or expired verification link',
       );
     }
     return token;
   }
+}
+
+function isUniqueViolation(err: unknown): boolean {
+  return (
+    typeof err === 'object' &&
+    err !== null &&
+    'code' in err &&
+    (err as { code?: unknown }).code === 'P2002'
+  );
 }

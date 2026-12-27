@@ -1,11 +1,13 @@
 import { Body, Controller, HttpCode, Post, Req, Res, UnauthorizedException } from '@nestjs/common';
 import { ApiOkResponse, ApiTags, ApiUnauthorizedResponse } from '@nestjs/swagger';
-import { Public, TokenService } from '@nestjs/authentication';
+import { Authenticate, CurrentUser, Public, TokenService } from '@nestjs/authentication';
 import { Throttle } from '@nestjs/throttler';
 import type { Request, Response } from 'express';
 import { toSelfUser, type User } from './auth-types.js';
 import { AccountService } from './account.service.js';
 import { CredentialsService } from './credentials.service.js';
+import { ChangeEmailDto } from './dto/change-email.dto.js';
+import { ChangePasswordDto } from './dto/change-password.dto.js';
 import { EmailDto } from './dto/email.dto.js';
 import { LoginDto } from './dto/login.dto.js';
 import { RegisterDto } from './dto/register.dto.js';
@@ -113,6 +115,49 @@ export class AuthController {
     await this.tokens.revokeAll(userId);
     res.clearCookie(REFRESH_COOKIE, refreshCookieBase());
     return { ok: true };
+  }
+
+  @Post('change-password')
+  @HttpCode(200)
+  @Authenticate()
+  @Throttle({ default: { limit: 5, ttl: 60_000 } })
+  @ApiOkResponse({ description: 'Password changed; other sessions revoked, current session renewed' })
+  async changePassword(
+    @CurrentUser() user: User,
+    @Body() dto: ChangePasswordDto,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<{ accessToken: string }> {
+    await this.account.changePassword(user.id, dto.currentPassword, dto.newPassword);
+    await this.tokens.revokeAll(user.id);
+    const { accessToken, refreshToken } = await this.tokens.issue(user.id, {
+      method: 'password',
+    });
+    this.setRefreshCookie(res, refreshToken);
+    return { accessToken };
+  }
+
+  @Post('change-email/request')
+  @HttpCode(202)
+  @Authenticate()
+  @Throttle({ default: { limit: 5, ttl: 60_000 } })
+  @ApiOkResponse({ description: 'Verification link sent to the new email address' })
+  async requestEmailChange(
+    @CurrentUser() user: User,
+    @Body() dto: ChangeEmailDto,
+  ): Promise<{ ok: true }> {
+    await this.account.requestEmailChange(user.id, dto.currentPassword, dto.newEmail);
+    return { ok: true };
+  }
+
+  @Post('change-email/confirm')
+  @HttpCode(200)
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
+  @ApiOkResponse({ description: 'Email address changed and verified' })
+  async confirmEmailChange(
+    @Body() dto: TokenDto,
+  ): Promise<{ changed: true; email: string; emailVerifiedAt: Date }> {
+    const result = await this.account.confirmEmailChange(dto.token);
+    return { changed: true, ...result };
   }
 
   @Post('refresh')

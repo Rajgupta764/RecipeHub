@@ -29,6 +29,9 @@ on top of the deployment guide in `docs/DEPLOYMENT.md`.
 ## 2. Smoke test with two roles
 
 1. Register a fresh diner, verify the email, log in, and update the profile.
+   From the profile's Account & security tab, change the password (confirm other
+   sessions are signed out) and change the email (confirm the new address and
+   log in with it).
 2. Register/log in as a kitchen owner, create a kitchen, upload a cover and a dish.
 3. As admin, approve the kitchen; as owner, open it.
 4. As the diner, place a COD order with a saved address; confirm confirmation email and

@@ -14,6 +14,7 @@ import { OrdersPage } from '../features/orders/OrdersPage';
 import { PlannerPage } from '../features/planner/PlannerPage';
 import { ProfilePage } from '../features/profile/ProfilePage';
 import { SearchPage } from '../features/search/SearchPage';
+import { ConfirmEmailChangePage } from '../features/auth/ConfirmEmailChangePage';
 import { ForgotPasswordPage } from '../features/auth/ForgotPasswordPage';
 import { LoginPage } from '../features/auth/LoginPage';
 import { RegisterPage } from '../features/auth/RegisterPage';
@@ -121,6 +122,7 @@ const router = createBrowserRouter([
       { path: '/forgot-password', element: <ForgotPasswordPage /> },
       { path: '/reset-password', element: <ResetPasswordPage /> },
       { path: '/verify-email', element: <VerifyEmailPage /> },
+      { path: '/confirm-email-change', element: <ConfirmEmailChangePage /> },
       { path: '*', element: <NotFoundPage /> },
     ],
   },

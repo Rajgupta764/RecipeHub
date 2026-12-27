@@ -84,7 +84,7 @@ still require Cloudinary in production.
 Transactional email uses Resend's HTTPS API. Set `RESEND_API_KEY`, `MAIL_FROM`
 and `APP_URL` in production. The app sends:
 
-- account email verification and password-reset links;
+- account email verification, password-reset and email-change confirmation links;
 - an order confirmation to the customer and a new-order alert to the kitchen
   owner when an order is placed;
 - order status updates to the customer, plus a cancellation alert to the kitchen

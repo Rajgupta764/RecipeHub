@@ -25,6 +25,7 @@ describe('Auth (e2e)', () => {
   const mail = {
     verification: [] as Array<{ to: string; token: string }>,
     resets: [] as Array<{ to: string; token: string }>,
+    emailChanges: [] as Array<{ to: string; token: string }>,
     sendEmailVerification: vi.fn(async (to: string, token: string) => {
       mail.verification.push({ to, token });
       return true;
@@ -33,11 +34,16 @@ describe('Auth (e2e)', () => {
       mail.resets.push({ to, token });
       return true;
     }),
+    sendEmailChange: vi.fn(async (to: string, token: string) => {
+      mail.emailChanges.push({ to, token });
+      return true;
+    }),
   };
 
   beforeEach(() => {
     mail.verification.length = 0;
     mail.resets.length = 0;
+    mail.emailChanges.length = 0;
   });
 
   beforeAll(async () => {
@@ -339,6 +345,142 @@ describe('Auth (e2e)', () => {
       .post('/api/v1/auth/reset-password')
       .send({ token: sent[0]?.token, password: 'AnotherPass123' })
       .expect(400);
+  });
+
+  it('change password verifies the current password, revokes other sessions and keeps this one', async () => {
+    const user = makeUser('changepw');
+    const registered = await request(app.getHttpServer())
+      .post('/api/v1/auth/register')
+      .send(user)
+      .expect(201);
+    const currentCookie = refreshCookie(registered);
+    const otherLogin = await request(app.getHttpServer())
+      .post('/api/v1/auth/login')
+      .send({ emailOrUsername: user.email, password: user.password })
+      .expect(200);
+    const otherCookie = refreshCookie(otherLogin);
+
+    await request(app.getHttpServer())
+      .post('/api/v1/auth/change-password')
+      .set('Authorization', `Bearer ${registered.body.accessToken}`)
+      .send({ currentPassword: 'wrongpass1', newPassword: 'NewPassword123' })
+      .expect(400);
+
+    await request(app.getHttpServer())
+      .post('/api/v1/auth/change-password')
+      .set('Authorization', `Bearer ${registered.body.accessToken}`)
+      .send({ currentPassword: user.password, newPassword: 'weak' })
+      .expect(422);
+
+    await request(app.getHttpServer())
+      .post('/api/v1/auth/change-password')
+      .send({ currentPassword: user.password, newPassword: 'NewPassword123' })
+      .expect(401);
+
+    const changed = await request(app.getHttpServer())
+      .post('/api/v1/auth/change-password')
+      .set('Authorization', `Bearer ${registered.body.accessToken}`)
+      .send({ currentPassword: user.password, newPassword: 'NewPassword123' })
+      .expect(200);
+    expect(changed.body.accessToken).toEqual(expect.any(String));
+    const renewedCookie = refreshCookie(changed);
+    expect(renewedCookie).toContain(`${cookieName}=`);
+    expect(renewedCookie).not.toBe(currentCookie);
+
+    await request(app.getHttpServer())
+      .post('/api/v1/auth/refresh')
+      .set('Cookie', otherCookie)
+      .expect(401);
+    await request(app.getHttpServer())
+      .post('/api/v1/auth/refresh')
+      .set('Cookie', currentCookie)
+      .expect(401);
+    await request(app.getHttpServer())
+      .post('/api/v1/auth/refresh')
+      .set('Cookie', renewedCookie)
+      .expect(200);
+
+    await request(app.getHttpServer())
+      .post('/api/v1/auth/login')
+      .send({ emailOrUsername: user.email, password: user.password })
+      .expect(401);
+    await request(app.getHttpServer())
+      .post('/api/v1/auth/login')
+      .send({ emailOrUsername: user.email, password: 'NewPassword123' })
+      .expect(200);
+  });
+
+  it('change email verifies the password, confirms the new address and makes it the login email', async () => {
+    const user = makeUser('changeemail');
+    const taken = makeUser('emailtaken');
+    await request(app.getHttpServer()).post('/api/v1/auth/register').send(taken).expect(201);
+    const registered = await request(app.getHttpServer())
+      .post('/api/v1/auth/register')
+      .send(user)
+      .expect(201);
+    const auth = { Authorization: `Bearer ${registered.body.accessToken}` };
+    const newEmail = `${user.username}.new@example.com`;
+
+    await request(app.getHttpServer())
+      .post('/api/v1/auth/change-email/request')
+      .set(auth)
+      .send({ newEmail, currentPassword: 'wrongpass1' })
+      .expect(400);
+
+    await request(app.getHttpServer())
+      .post('/api/v1/auth/change-email/request')
+      .set(auth)
+      .send({ newEmail: user.email, currentPassword: user.password })
+      .expect(400);
+
+    await request(app.getHttpServer())
+      .post('/api/v1/auth/change-email/request')
+      .set(auth)
+      .send({ newEmail: taken.email, currentPassword: user.password })
+      .expect(409);
+
+    const requested = await request(app.getHttpServer())
+      .post('/api/v1/auth/change-email/request')
+      .set(auth)
+      .send({ newEmail: newEmail.toUpperCase(), currentPassword: user.password })
+      .expect(202);
+    expect(requested.body).toEqual({ ok: true });
+    expect(mail.emailChanges).toHaveLength(1);
+    expect(mail.emailChanges[0]?.to).toBe(newEmail);
+    const token = mail.emailChanges[0]?.token ?? '';
+    expect(token).toMatch(/^[a-f0-9]{64}$/);
+
+    const prisma = app.get(PrismaService);
+    const stored = await prisma.accountToken.findFirst({
+      where: { user: { username: user.username }, type: 'EMAIL_CHANGE' },
+    });
+    expect(stored?.newEmail).toBe(newEmail);
+    expect(stored?.tokenHash).not.toBe(token);
+
+    const confirmed = await request(app.getHttpServer())
+      .post('/api/v1/auth/change-email/confirm')
+      .send({ token })
+      .expect(200);
+    expect(confirmed.body).toMatchObject({ changed: true, email: newEmail });
+    expect(confirmed.body.emailVerifiedAt).toEqual(expect.any(String));
+
+    const me = await request(app.getHttpServer()).get('/api/v1/users/me').set(auth).expect(200);
+    expect(me.body.email).toBe(newEmail);
+    expect(me.body.emailVerifiedAt).toEqual(expect.any(String));
+
+    await request(app.getHttpServer())
+      .post('/api/v1/auth/change-email/confirm')
+      .send({ token })
+      .expect(400);
+
+    await request(app.getHttpServer())
+      .post('/api/v1/auth/login')
+      .send({ emailOrUsername: user.email, password: user.password })
+      .expect(401);
+    await request(app.getHttpServer())
+      .post('/api/v1/auth/login')
+      .send({ emailOrUsername: newEmail, password: user.password })
+      .expect(200);
   });
 
   it('follow flow: follow, idempotent double-follow, self-follow 400, unfollow', async () => {
