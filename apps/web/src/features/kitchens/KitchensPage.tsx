@@ -50,7 +50,7 @@ export function KitchensPage() {
         </div>
 
         {kitchensQuery.isLoading ? (
-          <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
             {Array.from({ length: 3 }, (_, i) => (
               <Skeleton key={i} className="h-80 w-full rounded-card" />
             ))}
@@ -70,7 +70,7 @@ export function KitchensPage() {
             description="Cloud kitchens will appear here as soon as they are approved and open."
           />
         ) : (
-          <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
             {(kitchensQuery.data ?? []).map((kitchen) => (
               <Link
                 key={kitchen.id}

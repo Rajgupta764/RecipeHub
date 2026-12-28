@@ -127,7 +127,10 @@ export function AiKitchenPage() {
 
       <div className="container-page section">
         {/* Input panel */}
-        <form onSubmit={submit} className="max-w-3xl rounded-card border border-forest/10 bg-card p-6 shadow-soft">
+        <form
+          onSubmit={submit}
+          className="max-w-3xl rounded-card border border-forest/10 bg-card p-4 shadow-soft sm:p-6"
+        >
           <label htmlFor="ai-kitchen-input" className="text-xs font-semibold uppercase tracking-[0.1em] text-muted-grey">
             What do you have?
           </label>
@@ -154,22 +157,24 @@ export function AiKitchenPage() {
             ))}
           </div>
 
-          <div className="mt-4 flex flex-wrap items-center gap-4">
-            <label htmlFor="ai-time" className="text-xs font-semibold uppercase tracking-[0.1em] text-muted-grey">
-              Time
-            </label>
-            <select
-              id="ai-time"
-              value={maxTime}
-              onChange={(e) => setMaxTime(e.target.value)}
-              className="cursor-pointer rounded-xl border border-forest/10 bg-card px-3 py-1.5 text-sm text-ink-deep outline-none focus:ring-2 focus:ring-accent-green"
-            >
-              {TIME_OPTIONS.map((opt) => (
-                <option key={opt.value} value={opt.value}>
-                  {opt.label}
-                </option>
-              ))}
-            </select>
+          <div className="mt-4 flex flex-col gap-4 sm:flex-row sm:flex-wrap sm:items-center">
+            <div className="flex items-center gap-3">
+              <label htmlFor="ai-time" className="text-xs font-semibold uppercase tracking-[0.1em] text-muted-grey">
+                Time
+              </label>
+              <select
+                id="ai-time"
+                value={maxTime}
+                onChange={(e) => setMaxTime(e.target.value)}
+                className="cursor-pointer rounded-xl border border-forest/10 bg-card px-3 py-1.5 text-sm text-ink-deep outline-none focus:ring-2 focus:ring-accent-green"
+              >
+                {TIME_OPTIONS.map((opt) => (
+                  <option key={opt.value} value={opt.value}>
+                    {opt.label}
+                  </option>
+                ))}
+              </select>
+            </div>
 
             <label className="flex cursor-pointer items-center gap-2 text-sm text-ink-deep">
               <input
@@ -181,7 +186,13 @@ export function AiKitchenPage() {
               Vegetarian only
             </label>
 
-            <Button type="submit" variant="primary" loading={showSkeleton} disabled={!text.trim()}>
+            <Button
+              type="submit"
+              variant="primary"
+              loading={showSkeleton}
+              disabled={!text.trim()}
+              className="w-full sm:ml-auto sm:w-auto"
+            >
               <Sparkles className="mr-2 h-4 w-4" aria-hidden />
               What can I cook?
             </Button>
@@ -208,7 +219,7 @@ export function AiKitchenPage() {
         {/* Results */}
         <div className="mt-6">
           {showSkeleton && (
-            <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+            <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
               {Array.from({ length: 4 }, (_, i) => (
                 <RecipeCardSkeleton key={i} />
               ))}
@@ -238,7 +249,7 @@ export function AiKitchenPage() {
               <p className="mb-4 text-sm text-muted-grey">
                 {results.length} pick{results.length === 1 ? '' : 's'} — ranked by match, cooking time and rating
               </p>
-              <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+              <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
                 {results.map((result) => (
                   <div key={result.recipe.id} className="flex flex-col gap-3">
                     <RecipeCard

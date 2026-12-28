@@ -112,7 +112,7 @@ export function AttemptsSection({ recipe, uploadOpen, onUploadOpen, onUploadClos
       </div>
 
       {attemptsQuery.isLoading ? (
-        <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {Array.from({ length: 4 }).map((_, i) => (
             <Skeleton key={i} className="aspect-square w-full rounded-xl" />
           ))}
@@ -122,7 +122,7 @@ export function AttemptsSection({ recipe, uploadOpen, onUploadOpen, onUploadClos
           No attempts yet — be the first to show your cook.
         </p>
       ) : (
-        <ul className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <ul className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {attempts.map((attempt) => {
             const own = authUser?.id === attempt.author.id;
             return (

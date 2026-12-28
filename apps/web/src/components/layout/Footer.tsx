@@ -115,7 +115,7 @@ export function Footer() {
         </div>
 
         {/* Columns + brand */}
-        <div className="container-page grid gap-10 py-14 sm:grid-cols-2 lg:grid-cols-6">
+        <div className="container-page grid grid-cols-1 gap-10 py-14 sm:grid-cols-2 lg:grid-cols-6">
           <div className="lg:col-span-2">
             <div className="flex items-center gap-2.5">
               <span className="flex h-9 w-9 items-center justify-center rounded-full bg-cream text-forest-deep">

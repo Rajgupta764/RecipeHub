@@ -73,20 +73,24 @@ export function Modal({ open, title, onClose, children, footer }: ModalProps) {
         tabIndex={-1}
         className="max-h-[85vh] w-full max-w-lg overflow-y-auto rounded-2xl border border-forest/10 bg-card shadow-soft outline-none"
       >
-        <div className="flex items-center justify-between gap-4 border-b border-forest/10 px-6 py-4">
-          <h2 className="font-heading text-xl font-semibold text-ink-deep">{title}</h2>
+        <div className="flex items-center justify-between gap-4 border-b border-forest/10 px-4 py-4 sm:px-6">
+          <h2 className="min-w-0 break-words font-heading text-xl font-semibold text-ink-deep">
+            {title}
+          </h2>
           <button
             type="button"
             aria-label="Close"
             onClick={onClose}
-            className="cursor-pointer rounded-full p-1.5 text-muted-grey transition-colors hover:bg-tint hover:text-ink-deep"
+            className="shrink-0 cursor-pointer rounded-full p-1.5 text-muted-grey transition-colors hover:bg-tint hover:text-ink-deep"
           >
             <X className="h-5 w-5" aria-hidden />
           </button>
         </div>
-        <div className="px-6 py-5">{children}</div>
+        <div className="px-4 py-5 sm:px-6">{children}</div>
         {footer && (
-          <div className="flex justify-end gap-3 border-t border-forest/10 px-6 py-4">{footer}</div>
+          <div className="flex flex-wrap justify-end gap-3 border-t border-forest/10 px-4 py-4 sm:px-6">
+            {footer}
+          </div>
         )}
       </div>
     </div>

@@ -257,7 +257,7 @@ function KitchenView({ slug }: { slug: string }) {
           </div>
         )}
 
-        <div className="mt-6 grid gap-8 lg:grid-cols-[1fr_340px] lg:items-start">
+        <div className="mt-6 grid grid-cols-1 gap-8 lg:grid-cols-[1fr_340px] lg:items-start">
           {/* Menu */}
           <div>
             <h2 className="font-heading text-2xl font-semibold text-forest-deep">Menu</h2>

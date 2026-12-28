@@ -276,7 +276,7 @@ export function RecipesPage() {
 
         {/* Results */}
         {loading ? (
-          <div className="mt-4 grid gap-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+          <div className="mt-4 grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
             {Array.from({ length: 8 }, (_, i) => (
               <RecipeCardSkeleton key={i} />
             ))}
@@ -301,7 +301,7 @@ export function RecipesPage() {
             )}
           </div>
         ) : (
-          <div className="mt-4 grid gap-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+          <div className="mt-4 grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
             {items.map((recipe) => (
               <RecipeCard key={recipe.id} recipe={toCardData(recipe)} />
             ))}

@@ -62,7 +62,7 @@ export function MyRecipesPage() {
 
       <div className="mt-8">
         {myQuery.isLoading ? (
-          <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+          <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
             {Array.from({ length: 4 }).map((_, i) => (
               <RecipeCardSkeleton key={i} />
             ))}
@@ -76,7 +76,7 @@ export function MyRecipesPage() {
             onAction={() => navigate('/create')}
           />
         ) : (
-          <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+          <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
             {items.map((recipe) => (
               <div key={recipe.id} className="relative">
                 <RecipeCard recipe={toCardData(recipe)} />

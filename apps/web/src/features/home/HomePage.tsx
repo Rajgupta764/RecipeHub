@@ -505,7 +505,7 @@ export function HomePage() {
           </Reveal>
 
           {trendingQuery.isLoading ? (
-            <div className="mt-8 grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
+            <div className="mt-8 grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4">
               {Array.from({ length: 4 }).map((_, i) => (
                 <div key={i} className="overflow-hidden rounded-card border border-forest/10 bg-card">
                   <Skeleton className="h-48 w-full rounded-none" />
@@ -520,7 +520,7 @@ export function HomePage() {
           ) : grid.length === 0 ? (
             <p className="mt-8 text-muted-grey">No recipes yet — be the first to share one.</p>
           ) : (
-            <div className="mt-8 grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
+            <div className="mt-8 grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4">
               {grid.map((recipe, i) => (
                 <Reveal key={recipe.id} delay={(i % 4) * 0.06}>
                   <RecipeCard recipe={toCardData(recipe)} />
@@ -551,13 +551,13 @@ export function HomePage() {
           </Reveal>
 
           {kitchensQuery.isLoading ? (
-            <div className="mt-8 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+            <div className="mt-8 grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
               {Array.from({ length: 2 }, (_, i) => (
                 <Skeleton key={i} className="h-64 w-full rounded-card" />
               ))}
             </div>
           ) : (kitchensQuery.data ?? []).length === 0 ? null : (
-            <div className="mt-8 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+            <div className="mt-8 grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
               {(kitchensQuery.data ?? []).slice(0, 3).map((kitchen, i) => (
                 <Reveal key={kitchen.id} delay={(i % 3) * 0.06}>
                   <Link
@@ -612,7 +612,7 @@ export function HomePage() {
           </SectionHeading>
         </Reveal>
         {cooksQuery.isLoading ? (
-          <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="mt-8 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {Array.from({ length: 3 }).map((_, i) => (
               <Skeleton key={i} className="h-20 w-full rounded-card" />
             ))}
@@ -620,7 +620,7 @@ export function HomePage() {
         ) : (cooksQuery.data ?? []).length === 0 ? (
           <p className="mt-8 text-muted-grey">Follow cooks to see them here.</p>
         ) : (
-          <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="mt-8 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {(cooksQuery.data ?? []).map((cook, i) => (
               <Reveal key={cook.id} delay={(i % 3) * 0.06}>
                 <CreatorCard
@@ -653,7 +653,7 @@ export function HomePage() {
               aria-hidden
               className="absolute left-[16%] right-[16%] top-9 hidden border-t border-dashed border-forest/25 lg:block"
             />
-            <ol className="relative grid gap-10 lg:grid-cols-3">
+            <ol className="relative grid grid-cols-1 gap-10 lg:grid-cols-3">
               {HOW_IT_WORKS.map((step, i) => (
                 <Reveal
                   as="li"
@@ -701,7 +701,7 @@ export function HomePage() {
             className="animate-float-slow absolute -left-6 bottom-10 z-0 hidden w-32 opacity-60 blur-[2px] lg:block"
           />
 
-          <div className="container-page relative z-10 section grid items-center gap-12 lg:grid-cols-2">
+          <div className="container-page relative z-10 section grid grid-cols-1 items-center gap-12 lg:grid-cols-2">
             <Reveal>
               <SectionHeading
                 tone="dark"
@@ -813,7 +813,7 @@ export function HomePage() {
             />
           </div>
 
-          <div className="mt-14 grid gap-6 md:grid-cols-3">
+          <div className="mt-14 grid grid-cols-1 gap-6 md:grid-cols-3">
             {testimonials.map((t, i) => (
               <Reveal key={`${t.name}-${i}`} delay={i * 0.08}>
                 <TestimonialCard {...t} />

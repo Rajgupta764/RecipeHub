@@ -30,7 +30,7 @@ export function AuthLayout({
 }: AuthLayoutProps) {
   return (
     <section className="relative isolate overflow-hidden bg-cream-warm">
-      <div className="grid lg:min-h-[calc(100vh-48px)] lg:grid-cols-2">
+      <div className="grid grid-cols-1 lg:min-h-[calc(100vh-48px)] lg:grid-cols-2">
         {/* Left — dark copy panel */}
         <div className="relative hidden overflow-hidden bg-forest-deep lg:flex lg:flex-col lg:justify-center lg:px-14 xl:px-20">
           <svg

@@ -103,7 +103,7 @@ export function RecipeDetailPage() {
         <Skeleton className="h-[420px] w-full rounded-panel" />
         <Skeleton className="h-10 w-2/3" />
         <Skeleton className="h-5 w-1/2" />
-        <div className="grid gap-6 lg:grid-cols-3">
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
           <Skeleton className="h-72 lg:col-span-2" />
           <Skeleton className="h-72" />
         </div>
@@ -333,7 +333,7 @@ export function RecipeDetailPage() {
       </header>
 
       {/* Two-column — DESIGN §5.3 */}
-      <div className="mt-10 grid gap-8 lg:grid-cols-3">
+      <div className="mt-10 grid grid-cols-1 gap-8 lg:grid-cols-3">
         <div className="space-y-8 lg:col-span-2">
           {/* Ingredients checklist */}
           <section className="rounded-panel border border-forest/10 bg-card p-6">

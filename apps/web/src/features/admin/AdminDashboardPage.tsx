@@ -409,7 +409,7 @@ export function AdminDashboardPage() {
       <div className="container-page section">
         {loading ? (
           <div className="space-y-4">
-            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
               {Array.from({ length: 6 }, (_, i) => (
                 <Skeleton key={i} className="h-24 w-full rounded-card" />
               ))}
@@ -427,7 +427,7 @@ export function AdminDashboardPage() {
                 onRetry={() => void statsQuery.refetch()}
               />
             ) : (
-              <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
                 <SummaryCard
                   label="Users"
                   value={stats?.users ?? 0}
@@ -655,7 +655,7 @@ export function AdminDashboardPage() {
                   />
                 </div>
               ) : (
-              <div className="mt-5 grid gap-6 xl:grid-cols-2">
+              <div className="mt-5 grid grid-cols-1 gap-6 xl:grid-cols-2">
                 <div>
                   <h3 className="font-heading text-xl font-semibold text-forest-deep">Reports</h3>
                   {reports.length === 0 ? (

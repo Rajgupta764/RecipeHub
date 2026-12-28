@@ -212,7 +212,7 @@ export function CommunityPage() {
         ))}
       </div>
 
-      <div className="mt-8 grid gap-8 lg:grid-cols-3">
+      <div className="mt-8 grid grid-cols-1 gap-8 lg:grid-cols-3">
         <div className="lg:col-span-2">
           {tab === 'following' ? (
             status === 'loading' ? (
@@ -263,7 +263,7 @@ export function CommunityPage() {
               </>
             )
           ) : discoverQuery.isLoading ? (
-            <div className="grid gap-6 sm:grid-cols-2">
+            <div className="grid grid-cols-1 gap-6 sm:grid-cols-2">
               {Array.from({ length: 4 }).map((_, i) => (
                 <RecipeCardSkeleton key={i} />
               ))}
@@ -275,7 +275,7 @@ export function CommunityPage() {
             />
           ) : (
             <>
-              <div className="grid gap-6 sm:grid-cols-2">
+              <div className="grid grid-cols-1 gap-6 sm:grid-cols-2">
                 {discover.map((recipe) => (
                   <RecipeCard key={recipe.id} recipe={toCardData(recipe)} />
                 ))}

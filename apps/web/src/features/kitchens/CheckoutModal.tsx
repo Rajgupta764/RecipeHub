@@ -326,7 +326,7 @@ export function CheckoutModal({
           <h3 className="text-xs font-semibold uppercase tracking-[0.1em] text-muted-grey">
             Payment
           </h3>
-          <div className="mt-2 grid gap-2 sm:grid-cols-2">
+          <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2">
             <label
               className={`flex cursor-pointer items-start gap-3 rounded-xl border p-3 transition-colors ${
                 !onlineEnabled || paymentMethod === 'COD'

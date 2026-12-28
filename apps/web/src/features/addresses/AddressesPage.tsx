@@ -81,7 +81,7 @@ export function AddressesPage() {
         </div>
 
         {addressesQuery.isLoading ? (
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             {Array.from({ length: 2 }, (_, i) => (
               <Skeleton key={i} className="h-48 w-full rounded-card" />
             ))}
@@ -103,7 +103,7 @@ export function AddressesPage() {
             onAction={openAdd}
           />
         ) : (
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             {addresses.map((address) => (
               <article
                 key={address.id}

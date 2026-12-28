@@ -60,7 +60,7 @@ function Stat({ value, label }: { value: number; label: string }) {
 
 function CardGridSkeleton() {
   return (
-    <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+    <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
       {Array.from({ length: 3 }).map((_, i) => (
         <RecipeCardSkeleton key={i} />
       ))}
@@ -85,7 +85,7 @@ function ProfileRecipes({ username }: { username: string }) {
     );
   }
   return (
-    <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+    <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
       {items.map((recipe) => (
         <RecipeCard key={recipe.id} recipe={toCardData(recipe)} />
       ))}
@@ -114,7 +114,7 @@ function SavedRecipes() {
   }
   return (
     <>
-      <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+      <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
         {items.map((recipe) => (
           <RecipeCard key={recipe.id} recipe={toCardData(recipe)} />
         ))}
@@ -144,7 +144,7 @@ function UserAttempts({ username }: { username: string }) {
 
   if (query.isLoading) {
     return (
-      <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4">
         {Array.from({ length: 4 }).map((_, i) => (
           <Skeleton key={i} className="aspect-square w-full rounded-xl" />
         ))}
@@ -160,7 +160,7 @@ function UserAttempts({ username }: { username: string }) {
     );
   }
   return (
-    <ul className="grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
+    <ul className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4">
       {items.map((attempt) => (
         <li key={attempt.id} className="overflow-hidden rounded-xl border border-forest/10 bg-card">
           <div className="aspect-square overflow-hidden bg-tint">

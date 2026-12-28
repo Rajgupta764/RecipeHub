@@ -209,7 +209,7 @@ export function OrderDetailPage() {
         crumbs={[{ label: 'Orders', to: isAdmin ? '/admin' : isOwner ? '/kitchen' : '/orders' }, { label: 'Order' }]}
       />
 
-      <div className="container-page section grid gap-6 lg:grid-cols-[1fr_320px] lg:items-start">
+      <div className="container-page section grid grid-cols-1 gap-6 lg:grid-cols-[1fr_320px] lg:items-start">
         <div className="space-y-6">
           <Link
             to={backTo}

@@ -34,7 +34,7 @@ export function AboutPage() {
       />
 
       <div className="container-page section pt-10">
-        <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
           {values.map((value) => (
             <div key={value.title} className="rounded-card border border-forest/10 bg-card p-6">
               <span className="flex h-11 w-11 items-center justify-center rounded-full bg-tint text-forest-deep">
@@ -92,7 +92,7 @@ export function ContactPage() {
       />
 
       <div className="container-page section pt-10">
-        <div className="grid gap-6 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-6 sm:grid-cols-2">
           <div className="rounded-card border border-forest/10 bg-card p-6">
             <span className="flex h-11 w-11 items-center justify-center rounded-full bg-tint text-forest-deep">
               <Mail className="h-5 w-5" aria-hidden />
