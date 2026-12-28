@@ -17,6 +17,7 @@ import {
   UserPlus,
   UserRound,
   X,
+  type LucideIcon,
 } from 'lucide-react';
 import { type ReactNode, useEffect, useSyncExternalStore, useRef, useState } from 'react';
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
@@ -112,7 +113,7 @@ function notificationText(notification: NotificationView): string {
   }
 }
 
-function NotificationBell() {
+function NotificationBell({ onNavigate }: { onNavigate?: () => void }) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
 
@@ -158,7 +159,7 @@ function NotificationBell() {
         )}
       </button>
       {open && (
-        <div className="absolute right-0 top-12 max-h-[70vh] w-80 overflow-y-auto rounded-xl border border-forest/10 bg-card shadow-chip">
+        <div className="absolute right-0 top-12 z-50 max-h-[70vh] w-80 max-w-[calc(100vw-4rem)] overflow-y-auto rounded-xl border border-forest/10 bg-card shadow-chip">
           <div className="border-b border-forest/10 px-4 py-3">
             <p className="text-sm font-semibold text-ink-deep">Notifications</p>
           </div>
@@ -179,7 +180,10 @@ function NotificationBell() {
                   <li key={notification.id} className="border-b border-forest/10 last:border-0">
                     <Link
                       to={to}
-                      onClick={() => setOpen(false)}
+                      onClick={() => {
+                        setOpen(false);
+                        onNavigate?.();
+                      }}
                       className="flex items-start gap-3 px-4 py-3 transition-colors hover:bg-tint"
                     >
                       <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-sage text-forest-deep">
@@ -236,6 +240,35 @@ function MobileLink({
   return (
     <NavLink to={to} end={end} onClick={onNavigate} className={({ isActive }) => navLinkCls(isActive)}>
       {children}
+    </NavLink>
+  );
+}
+
+function MobileAccountLink({
+  to,
+  icon: Icon,
+  onNavigate,
+  children,
+}: {
+  to: string;
+  icon: LucideIcon;
+  onNavigate: () => void;
+  children: ReactNode;
+}) {
+  return (
+    <NavLink
+      to={to}
+      onClick={onNavigate}
+      className={({ isActive }) =>
+        `flex items-center gap-2 rounded-full px-3 py-2 text-sm font-medium transition-colors ${
+          isActive
+            ? 'bg-forest-deep text-white'
+            : 'text-ink-deep/75 hover:bg-tint hover:text-forest-deep'
+        }`
+      }
+    >
+      <Icon className="h-4 w-4 shrink-0" aria-hidden />
+      <span className="min-w-0 truncate">{children}</span>
     </NavLink>
   );
 }
@@ -444,7 +477,17 @@ export function NavBar() {
       {/* Mobile drawer */}
       {open && (
         <div className="px-6 pb-3 lg:hidden">
-          <div className="rounded-card border border-forest/10 bg-card p-4 shadow-chip">
+          <div className="max-h-[calc(100dvh-5rem)] overflow-y-auto rounded-card border border-forest/10 bg-card p-4 shadow-chip">
+            {status === 'authenticated' && user && (
+              <div className="mb-2 flex items-center justify-between gap-3 border-b border-forest/10 pb-3">
+                <div className="min-w-0">
+                  <p className="truncate text-sm font-semibold text-ink-deep">{user.name}</p>
+                  <p className="truncate text-xs text-muted-grey">@{user.username}</p>
+                </div>
+                <NotificationBell onNavigate={closeMobile} />
+              </div>
+            )}
+
             <nav className="flex flex-col gap-0.5" aria-label="Mobile">
               {navLinks.map((link) => (
                 <MobileLink key={link.to} to={link.to} end={link.end} onNavigate={closeMobile}>
@@ -453,48 +496,60 @@ export function NavBar() {
               ))}
             </nav>
 
-            <div className="mt-4 flex gap-2 border-t border-forest/10 pt-4">
+            <div className="mt-4 border-t border-forest/10 pt-4">
               {status === 'authenticated' && user ? (
                 <>
-                  <Link to="/create" onClick={closeMobile} className="flex-1">
+                  <Link to="/create" onClick={closeMobile} className="block">
                     <Button size="sm" className="w-full !bg-forest-deep hover:!bg-forest-night">
                       <ChefHat className="h-4 w-4" aria-hidden /> Share Recipe
                     </Button>
                   </Link>
-                  <Link
-                    to={`/profile/${user.username}`}
-                    onClick={closeMobile}
-                    className="flex-1"
-                  >
-                    <Button variant="outline" size="sm" className="w-full">
+                  <nav className="mt-2 flex flex-col gap-0.5" aria-label="Account">
+                    <MobileAccountLink
+                      to={`/profile/${user.username}`}
+                      icon={UserRound}
+                      onNavigate={closeMobile}
+                    >
                       Profile
-                    </Button>
-                  </Link>
-                  <Link to="/my-recipes" onClick={closeMobile} className="flex-1">
-                    <Button variant="ghost" size="sm" className="w-full">
+                    </MobileAccountLink>
+                    <MobileAccountLink to="/my-recipes" icon={NotebookPen} onNavigate={closeMobile}>
                       My recipes
-                    </Button>
-                  </Link>
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    className="flex-1"
+                    </MobileAccountLink>
+                    <MobileAccountLink to="/orders" icon={ReceiptText} onNavigate={closeMobile}>
+                      My orders
+                    </MobileAccountLink>
+                    <MobileAccountLink to="/kitchen" icon={Store} onNavigate={closeMobile}>
+                      Kitchen dashboard
+                    </MobileAccountLink>
+                    <MobileAccountLink to="/addresses" icon={MapPin} onNavigate={closeMobile}>
+                      Saved addresses
+                    </MobileAccountLink>
+                    {user.role === 'ADMIN' && (
+                      <MobileAccountLink to="/admin" icon={ShieldCheck} onNavigate={closeMobile}>
+                        Admin panel
+                      </MobileAccountLink>
+                    )}
+                  </nav>
+                  <button
+                    type="button"
                     onClick={() => {
                       closeMobile();
                       void onLogout();
                     }}
+                    className="mt-1 flex w-full cursor-pointer items-center gap-2 rounded-full px-3 py-2 text-sm font-medium text-terracotta transition-colors hover:bg-tint"
                   >
+                    <LogOut className="h-4 w-4 shrink-0" aria-hidden />
                     Log out
-                  </Button>
+                  </button>
                 </>
               ) : (
-                <>
-                  <Link to="/login" onClick={closeMobile} className="flex-1">
+                <div className="grid grid-cols-2 gap-2">
+                  <Link to="/login" onClick={closeMobile}>
                     <Button variant="outline" size="sm" className="w-full">
                       Log in
                     </Button>
                   </Link>
-                  <Link to="/register" onClick={closeMobile} className="flex-1">
+                  <Link to="/register" onClick={closeMobile}>
                     <Button
                       size="sm"
                       className="w-full !bg-forest-deep hover:!bg-forest-night"
@@ -502,35 +557,9 @@ export function NavBar() {
                       Join free
                     </Button>
                   </Link>
-                </>
+                </div>
               )}
             </div>
-            {status === 'authenticated' && user && (
-              <div className="mt-2 grid grid-cols-2 gap-2">
-                <Link to="/orders" onClick={closeMobile}>
-                  <Button variant="ghost" size="sm" className="w-full">
-                    My orders
-                  </Button>
-                </Link>
-                <Link to="/kitchen" onClick={closeMobile}>
-                  <Button variant="ghost" size="sm" className="w-full">
-                    Kitchen dashboard
-                  </Button>
-                </Link>
-                <Link to="/addresses" onClick={closeMobile}>
-                  <Button variant="ghost" size="sm" className="w-full">
-                    Saved addresses
-                  </Button>
-                </Link>
-                {user.role === 'ADMIN' && (
-                  <Link to="/admin" onClick={closeMobile}>
-                    <Button variant="ghost" size="sm" className="w-full">
-                      Admin panel
-                    </Button>
-                  </Link>
-                )}
-              </div>
-            )}
           </div>
         </div>
       )}

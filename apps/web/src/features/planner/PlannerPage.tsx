@@ -705,7 +705,7 @@ function GroceryPanel({
                           type="button"
                           aria-label={`Remove ${item.name}`}
                           onClick={() => onRemove(item)}
-                          className="cursor-pointer rounded p-1 text-muted-grey opacity-0 transition-opacity hover:text-ink-deep focus-visible:opacity-100 group-hover:opacity-100"
+                          className="cursor-pointer rounded p-1 text-muted-grey opacity-100 transition-opacity hover:text-ink-deep focus-visible:opacity-100 sm:opacity-0 sm:group-hover:opacity-100"
                         >
                           <Trash2 className="h-3.5 w-3.5" aria-hidden />
                         </button>
@@ -732,25 +732,37 @@ function GroceryPanel({
                 maxLength={60}
                 className="w-full rounded-full border border-forest/10 px-3.5 py-2 text-sm outline-none focus:border-accent-green"
               />
-              <div className="flex gap-2">
+              <div className="grid grid-cols-2 gap-2 sm:flex">
                 <input
                   value={quantity}
                   onChange={(event) => setQuantity(event.target.value)}
                   placeholder="Qty"
                   inputMode="decimal"
-                  className="w-20 rounded-full border border-forest/10 px-3 py-2 text-sm outline-none focus:border-accent-green"
+                  className="w-full min-w-0 rounded-full border border-forest/10 px-3 py-2 text-sm outline-none focus:border-accent-green sm:w-20"
                 />
                 <input
                   value={unit}
                   onChange={(event) => setUnit(event.target.value)}
                   placeholder="Unit"
                   maxLength={20}
-                  className="w-24 rounded-full border border-forest/10 px-3 py-2 text-sm outline-none focus:border-accent-green"
+                  className="w-full min-w-0 rounded-full border border-forest/10 px-3 py-2 text-sm outline-none focus:border-accent-green sm:w-24"
                 />
-                <Button type="submit" size="sm" variant="primary" className="flex-1" loading={adding}>
+                <Button
+                  type="submit"
+                  size="sm"
+                  variant="primary"
+                  className="w-full sm:flex-1"
+                  loading={adding}
+                >
                   Add
                 </Button>
-                <Button type="button" size="sm" variant="ghost" onClick={() => setAddOpen(false)}>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="ghost"
+                  className="w-full"
+                  onClick={() => setAddOpen(false)}
+                >
                   Cancel
                 </Button>
               </div>

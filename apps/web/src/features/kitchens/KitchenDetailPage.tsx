@@ -137,13 +137,13 @@ function KitchenView({ slug }: { slug: string }) {
     const qty = cart[dish.id] ?? 0;
     const canAdd = kitchen.isOpen;
     return (
-      <li key={dish.id} className="flex items-start gap-4 p-4 sm:p-5">
-        <div className="relative h-20 w-20 shrink-0 overflow-hidden rounded-xl bg-sage">
+      <li key={dish.id} className="flex items-start gap-3 p-4 sm:gap-4 sm:p-5">
+        <div className="relative h-16 w-16 shrink-0 overflow-hidden rounded-xl bg-sage sm:h-20 sm:w-20">
           {dish.imageUrl ? (
             <img src={dish.imageUrl} alt="" loading="lazy" className="h-full w-full object-cover" />
           ) : (
             <span className="flex h-full w-full items-center justify-center text-muted-grey">
-              <ChefHat className="h-6 w-6" aria-hidden />
+              <ChefHat className="h-5 w-5 sm:h-6 sm:w-6" aria-hidden />
             </span>
           )}
         </div>

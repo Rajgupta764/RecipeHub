@@ -468,12 +468,12 @@ export function HomePage() {
             What are we <SwooshWord>cooking?</SwooshWord>
           </SectionHeading>
         </Reveal>
-        <div className="mt-10 grid grid-cols-3 gap-6 lg:grid-cols-6">
+        <div className="mt-10 grid grid-cols-3 gap-x-3 gap-y-6 sm:gap-6 lg:grid-cols-6">
           {categoriesLoading
             ? Array.from({ length: 6 }, (_, i) => (
                 <div key={i} className="flex flex-col items-center gap-3">
-                  <Skeleton className="h-28 w-28 rounded-full lg:h-36 lg:w-36" />
-                  <Skeleton className="h-4 w-20" />
+                  <Skeleton className="h-20 w-20 rounded-full sm:h-28 sm:w-28 lg:h-36 lg:w-36" />
+                  <Skeleton className="h-4 w-16 sm:w-20" />
                 </div>
               ))
             : categoryCards.map((cat) => (

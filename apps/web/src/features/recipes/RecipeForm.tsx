@@ -500,7 +500,7 @@ export function RecipeForm({ initial }: RecipeFormProps) {
 
       {/* Ingredients */}
       <div className="rounded-panel border border-forest/10 bg-card p-6">
-        <div className="flex items-center justify-between">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <p className="text-sm font-semibold text-ink-deep">Ingredients</p>
           <Button
             type="button"
@@ -520,9 +520,9 @@ export function RecipeForm({ initial }: RecipeFormProps) {
           {ingredientFields.map((field, index) => (
             <div
               key={field.id}
-              className="grid grid-cols-[1fr_auto_auto_auto] items-start gap-2 sm:grid-cols-[1fr_88px_110px_auto_auto]"
+              className="grid grid-cols-[minmax(0,1fr)_auto_auto] items-start gap-2 sm:grid-cols-[minmax(0,1fr)_88px_110px_auto_auto]"
             >
-              <div className="min-w-0">
+              <div className="col-span-full min-w-0 sm:col-span-1">
                 <IngredientCombobox
                   value={watch(`ingredients.${index}.name`) ?? ''}
                   onChange={(name) => {
@@ -544,14 +544,14 @@ export function RecipeForm({ initial }: RecipeFormProps) {
                 placeholder="Qty"
                 aria-label="Quantity"
                 aria-invalid={errors.ingredients?.[index]?.quantity ? true : undefined}
-                className={`h-11 w-full rounded-xl border bg-card px-3 text-base text-ink-deep outline-none focus:ring-2 focus:ring-accent-green ${
+                className={`h-11 w-full min-w-0 rounded-xl border bg-card px-3 text-base text-ink-deep outline-none focus:ring-2 focus:ring-accent-green ${
                   errors.ingredients?.[index]?.quantity ? 'border-terracotta' : 'border-forest/10'
                 }`}
                 {...register(`ingredients.${index}.quantity`, { valueAsNumber: true })}
               />
               <select
                 aria-label="Unit"
-                className="h-11 w-full rounded-xl border border-forest/10 bg-card px-3 text-base text-ink-deep outline-none focus:ring-2 focus:ring-accent-green"
+                className="h-11 w-24 min-w-0 rounded-xl border border-forest/10 bg-card px-3 text-base text-ink-deep outline-none focus:ring-2 focus:ring-accent-green sm:w-full"
                 {...register(`ingredients.${index}.unit`)}
               >
                 {UNITS.map((u) => (
@@ -585,7 +585,7 @@ export function RecipeForm({ initial }: RecipeFormProps) {
 
       {/* Instructions */}
       <div className="rounded-panel border border-forest/10 bg-card p-6">
-        <div className="flex items-center justify-between">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <p className="text-sm font-semibold text-ink-deep">Instructions</p>
           <Button type="button" variant="ghost" size="sm" onClick={() => appendStep({ text: '' })}>
             <Plus className="h-4 w-4" aria-hidden /> Add step

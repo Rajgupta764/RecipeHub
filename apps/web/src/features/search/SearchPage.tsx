@@ -295,7 +295,7 @@ export function SearchPage() {
               </button>
             </span>
           ))}
-          <div className="relative min-w-[240px] flex-1">
+          <div className="relative w-full min-w-0 sm:w-auto sm:min-w-[240px] sm:flex-1">
             <input
               id="kitchen-input"
               value={input}
