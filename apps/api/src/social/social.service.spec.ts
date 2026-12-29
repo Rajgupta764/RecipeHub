@@ -311,6 +311,47 @@ describe('SocialService', () => {
       const page = await service.followingFeed(me.id);
       expect(page.items).toEqual([]);
       expect(page.meta.total).toBe(0);
+      expect(prisma.like.findMany).not.toHaveBeenCalled();
+    });
+
+    it('hydrates viewerHasLiked for the recipes on the page', async () => {
+      prisma.$queryRawUnsafe.mockResolvedValueOnce([
+        {
+          id: 'rec_1',
+          slug: 'masala-omelette',
+          title: 'Masala Omelette',
+          description: 'Breakfast',
+          coverImageUrl: null,
+          prepTimeMin: 5,
+          cookTimeMin: 10,
+          servings: 2,
+          isVeg: true,
+          likeCount: 3,
+          commentCount: 0,
+          ratingCount: 0,
+          ratingAvg: 0,
+          visibility: 'PUBLIC',
+          createdAt: new Date('2026-01-01T00:00:00Z'),
+          authorId: authorId,
+          authorName: 'Author',
+          authorUsername: 'author',
+          authorAvatarUrl: null,
+          categoryName: 'Breakfast',
+          categorySlug: 'breakfast',
+          cuisineName: 'Indian',
+          cuisineSlug: 'indian',
+          total: 1,
+        },
+      ]);
+      prisma.like.findMany.mockResolvedValueOnce([{ recipeId: 'rec_1' }]);
+
+      const page = await service.followingFeed(me.id);
+
+      expect(page.items[0].viewerHasLiked).toBe(true);
+      expect(prisma.like.findMany).toHaveBeenCalledWith({
+        where: { userId: me.id, recipeId: { in: ['rec_1'] } },
+        select: { recipeId: true },
+      });
     });
   });
 });

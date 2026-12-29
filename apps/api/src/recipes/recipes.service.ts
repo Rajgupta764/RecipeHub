@@ -33,6 +33,8 @@ export interface RecipeSummary {
   author: { id: string; name: string; username: string; avatarUrl: string | null };
   category: { name: string; slug: string };
   cuisine: { name: string; slug: string };
+  /** Signed-in viewers, on endpoints that hydrate reaction state. */
+  viewerHasLiked?: boolean;
 }
 
 export interface RecipeIngredientView {

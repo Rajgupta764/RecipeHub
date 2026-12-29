@@ -108,7 +108,7 @@ function SavedRecipes() {
   if (items.length === 0) {
     return (
       <p className="rounded-xl border border-dashed border-forest/10 px-4 py-10 text-center text-sm text-muted-grey">
-        Nothing saved yet — tap the heart on any recipe to keep it here.
+        Nothing saved yet — tap the bookmark on any recipe to keep it here.
       </p>
     );
   }

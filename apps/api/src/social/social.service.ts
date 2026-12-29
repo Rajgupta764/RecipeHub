@@ -549,8 +549,19 @@ export class SocialService {
       (page - 1) * limit,
       userId,
     );
+    const items = rows.map(mapSummary);
+    if (items.length > 0) {
+      const liked = await this.prisma.like.findMany({
+        where: { userId, recipeId: { in: items.map((item) => item.id) } },
+        select: { recipeId: true },
+      });
+      const likedIds = new Set(liked.map((row) => row.recipeId));
+      for (const item of items) {
+        item.viewerHasLiked = likedIds.has(item.id);
+      }
+    }
     return {
-      items: rows.map(mapSummary),
+      items,
       meta: {
         page,
         limit,

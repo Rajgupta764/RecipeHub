@@ -3,7 +3,6 @@ import {
   Bookmark,
   CalendarPlus,
   Camera,
-  Check,
   ChevronLeft,
   ChevronRight,
   Clock,
@@ -16,17 +15,21 @@ import {
   Leaf,
 } from 'lucide-react';
 import { useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { useAuth } from '../auth/authStore';
 import { Button } from '../../components/ui/Button';
 import { EmptyState } from '../../components/ui/EmptyState';
 import { FollowButton } from '../../components/ui/FollowButton';
 import { RatingStars } from '../../components/ui/RatingStars';
 import { ReportModal } from '../../components/ui/ReportModal';
+import { ShareRecipeModal } from '../../components/ui/ShareRecipeModal';
 import { Skeleton } from '../../components/ui/Skeleton';
 import { SmartImage } from '../../components/ui/SmartImage';
+import { useToast } from '../../components/ui/toastContext';
+import { getErrorMessage } from '../../lib/api';
 import { formatIngredientLine } from '../../lib/quantity';
-import { fetchRecipe } from '../../lib/recipes';
+import { fetchRecipe, type RecipeDetail } from '../../lib/recipes';
+import { recipeShareUrl } from '../../lib/sharing';
 import { favoriteRecipe, likeRecipe, unfavoriteRecipe, unlikeRecipe } from '../../lib/social';
 import { AddToPlannerModal } from './AddToPlannerModal';
 import { AttemptsSection } from './AttemptsSection';
@@ -48,10 +51,12 @@ function initials(name: string): string {
 export function RecipeDetailPage() {
   const { slug } = useParams<{ slug: string }>();
   const navigate = useNavigate();
+  const location = useLocation();
+  const { toast } = useToast();
   const status = useAuth((s) => s.status);
   const [servings, setServings] = useState<number | null>(null);
   const [checked, setChecked] = useState<Set<number>>(new Set());
-  const [copied, setCopied] = useState(false);
+  const [shareOpen, setShareOpen] = useState(false);
   const [attemptOpen, setAttemptOpen] = useState(false);
   const [reportOpen, setReportOpen] = useState(false);
   const [plannerOpen, setPlannerOpen] = useState(false);
@@ -66,31 +71,82 @@ export function RecipeDetailPage() {
   const recipe = detailQuery.data;
   const factor = recipe && servings ? servings / recipe.servings : 1;
 
-  function invalidateRecipe() {
-    if (slug) void queryClient.invalidateQueries({ queryKey: ['recipe', slug] });
-  }
-
   const likeMutation = useMutation({
     mutationFn: async (next: boolean) => {
-      if (!recipe) return null;
+      if (!recipe) throw new Error('Recipe is not loaded yet');
       return next ? likeRecipe(recipe.id) : unlikeRecipe(recipe.id);
     },
-    onSuccess: invalidateRecipe,
+    onMutate: async (next) => {
+      await queryClient.cancelQueries({ queryKey: ['recipe', slug] });
+      const previous = queryClient.getQueryData<RecipeDetail>(['recipe', slug]);
+      if (previous) {
+        const wasLiked = previous.viewerHasLiked ?? false;
+        queryClient.setQueryData<RecipeDetail>(['recipe', slug], {
+          ...previous,
+          viewerHasLiked: next,
+          likeCount: Math.max(0, previous.likeCount + (next === wasLiked ? 0 : next ? 1 : -1)),
+        });
+      }
+      return { previous };
+    },
+    onError: (err, _next, context) => {
+      if (context?.previous) {
+        queryClient.setQueryData(['recipe', slug], context.previous);
+      }
+      toast(getErrorMessage(err), 'error');
+    },
+    onSuccess: (result) => {
+      if (!result) return;
+      queryClient.setQueryData<RecipeDetail>(['recipe', slug], (previous) =>
+        previous
+          ? { ...previous, viewerHasLiked: result.liked, likeCount: result.likeCount }
+          : previous,
+      );
+    },
   });
 
   const favoriteMutation = useMutation({
     mutationFn: async (next: boolean) => {
-      if (!recipe) return null;
+      if (!recipe) throw new Error('Recipe is not loaded yet');
       return next ? favoriteRecipe(recipe.id) : unfavoriteRecipe(recipe.id);
     },
-    onSuccess: invalidateRecipe,
+    onMutate: async (next) => {
+      await queryClient.cancelQueries({ queryKey: ['recipe', slug] });
+      const previous = queryClient.getQueryData<RecipeDetail>(['recipe', slug]);
+      if (previous) {
+        queryClient.setQueryData<RecipeDetail>(['recipe', slug], {
+          ...previous,
+          viewerHasFavorite: next,
+        });
+      }
+      return { previous };
+    },
+    onError: (err, _next, context) => {
+      if (context?.previous) {
+        queryClient.setQueryData(['recipe', slug], context.previous);
+      }
+      toast(getErrorMessage(err), 'error');
+    },
+    onSuccess: (result) => {
+      if (!result) return;
+      queryClient.setQueryData<RecipeDetail>(['recipe', slug], (previous) =>
+        previous ? { ...previous, viewerHasFavorite: result.favorited } : previous,
+      );
+      void queryClient.invalidateQueries({ queryKey: ['favorites'] });
+      toast(result.favorited ? 'Saved to your recipes' : 'Removed from saved recipes');
+    },
   });
 
-  /** Anonymous visitors get sent to login instead of a silent no-op. */
+  /** Anonymous visitors get sent to login and returned here afterwards. */
   function guard(action: () => void) {
     return () => {
+      // The session refresh is still in flight — don't misclassify a signed-in
+      // visitor as anonymous and bounce them to login mid-load.
+      if (status === 'loading') return;
       if (status !== 'authenticated') {
-        navigate('/login');
+        navigate('/login', {
+          state: { from: `${location.pathname}${location.search}${location.hash}` },
+        });
         return;
       }
       action();
@@ -142,20 +198,7 @@ export function RecipeDetailPage() {
     });
   };
 
-  const onShare = async () => {
-    const url = window.location.href;
-    try {
-      if (navigator.share) {
-        await navigator.share({ title: recipe.title, url });
-        return;
-      }
-      await navigator.clipboard.writeText(url);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
-    } catch {
-      // User dismissed the share sheet — nothing to do.
-    }
-  };
+  const shareUrl = recipeShareUrl(recipe.slug, window.location.origin);
 
   return (
     <div className="container-page section">
@@ -186,8 +229,10 @@ export function RecipeDetailPage() {
             type="button"
             aria-label={liked ? 'Unlike recipe' : 'Like recipe'}
             aria-pressed={liked}
+            aria-busy={status === 'loading' || likeMutation.isPending}
+            disabled={status === 'loading' || likeMutation.isPending}
             onClick={guard(() => likeMutation.mutate(!liked))}
-            className="cursor-pointer rounded-full bg-card p-2.5 text-ink-deep shadow-soft transition-colors hover:bg-tint"
+            className="cursor-pointer rounded-full bg-card p-2.5 text-ink-deep shadow-soft transition-colors hover:bg-tint disabled:cursor-wait disabled:opacity-70"
           >
             <Heart
               className={`h-5 w-5 ${liked ? 'fill-terracotta text-terracotta' : ''}`}
@@ -198,8 +243,10 @@ export function RecipeDetailPage() {
             type="button"
             aria-label={favorited ? 'Remove from saved' : 'Save recipe'}
             aria-pressed={favorited}
+            aria-busy={status === 'loading' || favoriteMutation.isPending}
+            disabled={status === 'loading' || favoriteMutation.isPending}
             onClick={guard(() => favoriteMutation.mutate(!favorited))}
-            className="cursor-pointer rounded-full bg-card p-2.5 text-ink-deep shadow-soft transition-colors hover:bg-tint"
+            className="cursor-pointer rounded-full bg-card p-2.5 text-ink-deep shadow-soft transition-colors hover:bg-tint disabled:cursor-wait disabled:opacity-70"
           >
             <Bookmark
               className={`h-5 w-5 ${favorited ? 'fill-forest-deep text-forest-deep' : ''}`}
@@ -209,14 +256,10 @@ export function RecipeDetailPage() {
           <button
             type="button"
             aria-label="Share recipe"
-            onClick={() => void onShare()}
+            onClick={() => setShareOpen(true)}
             className="cursor-pointer rounded-full bg-card p-2.5 text-ink-deep shadow-soft transition-colors hover:bg-tint"
           >
-            {copied ? (
-              <Check className="h-5 w-5 text-forest-deep" aria-hidden />
-            ) : (
-              <Share2 className="h-5 w-5" aria-hidden />
-            )}
+            <Share2 className="h-5 w-5" aria-hidden />
           </button>
         </div>
       </div>
@@ -415,6 +458,8 @@ export function RecipeDetailPage() {
                 className="flex-1"
                 onClick={guard(() => favoriteMutation.mutate(!favorited))}
                 aria-pressed={favorited}
+                aria-busy={status === 'loading' || favoriteMutation.isPending}
+                disabled={status === 'loading' || favoriteMutation.isPending}
               >
                 <Bookmark
                   className={`h-4 w-4 ${favorited ? 'fill-forest-deep text-forest-deep' : ''}`}
@@ -422,9 +467,9 @@ export function RecipeDetailPage() {
                 />
                 {favorited ? 'Saved' : 'Save'}
               </Button>
-              <Button variant="ghost" onClick={() => void onShare()} aria-label="Share recipe">
-                {copied ? <Check className="h-4 w-4 text-forest-deep" aria-hidden /> : <Share2 className="h-4 w-4" aria-hidden />}
-                {copied ? 'Copied' : 'Share'}
+              <Button variant="ghost" onClick={() => setShareOpen(true)} aria-label="Share recipe">
+                <Share2 className="h-4 w-4" aria-hidden />
+                Share
               </Button>
             </div>
           </div>
@@ -468,6 +513,16 @@ export function RecipeDetailPage() {
           recipe={recipe}
           initialServings={currentServings}
           onClose={() => setPlannerOpen(false)}
+        />
+      )}
+
+      {shareOpen && (
+        <ShareRecipeModal
+          open={shareOpen}
+          title={recipe.title}
+          url={shareUrl}
+          isPrivate={recipe.visibility === 'PRIVATE'}
+          onClose={() => setShareOpen(false)}
         />
       )}
 

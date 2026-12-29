@@ -1,21 +1,25 @@
-import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
-import { Heart, MessageCircle, Users } from 'lucide-react';
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { Heart, MessageCircle, Share2, Users } from 'lucide-react';
 import { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../auth/authStore';
 import { Button } from '../../components/ui/Button';
 import { EmptyState } from '../../components/ui/EmptyState';
 import { FollowButton } from '../../components/ui/FollowButton';
 import { PageHeader } from '../../components/ui/PageHeader';
 import { RecipeCard } from '../../components/ui/RecipeCard';
+import { ShareRecipeModal } from '../../components/ui/ShareRecipeModal';
 import { RecipeCardSkeleton, Skeleton } from '../../components/ui/Skeleton';
+import { useToast } from '../../components/ui/toastContext';
 import { getErrorMessage } from '../../lib/api';
 import {
   fetchPopularCooks,
   fetchRecipes,
   toCardData,
+  type RecipeDetail,
   type RecipeSummary,
 } from '../../lib/recipes';
+import { recipeShareUrl } from '../../lib/sharing';
 import { likeRecipe, listFollowingFeed, unlikeRecipe } from '../../lib/social';
 
 function timeAgo(iso: string): string {
@@ -32,23 +36,53 @@ function timeAgo(iso: string): string {
 
 function FeedCard({ recipe }: { recipe: RecipeSummary }) {
   const status = useAuth((s) => s.status);
-  const [liked, setLiked] = useState(false);
+  const navigate = useNavigate();
+  const location = useLocation();
+  const queryClient = useQueryClient();
+  const { toast } = useToast();
+  const [liked, setLiked] = useState(recipe.viewerHasLiked ?? false);
   const [likeCount, setLikeCount] = useState(recipe.likeCount);
-  const [error, setError] = useState<string | null>(null);
+  const [shareOpen, setShareOpen] = useState(false);
+  const shareUrl = recipeShareUrl(recipe.slug, window.location.origin);
 
-  async function toggleLike() {
-    if (status !== 'authenticated') return;
-    setError(null);
-    try {
-      const res = liked ? await unlikeRecipe(recipe.id) : await likeRecipe(recipe.id);
+  const likeMutation = useMutation({
+    mutationFn: (next: boolean) => (next ? likeRecipe(recipe.id) : unlikeRecipe(recipe.id)),
+    onMutate: async (next) => {
+      const previous = { liked, likeCount };
+      setLiked(next);
+      setLikeCount((count) => Math.max(0, count + (next === liked ? 0 : next ? 1 : -1)));
+      return { previous };
+    },
+    onError: (err, _next, context) => {
+      if (context?.previous) {
+        setLiked(context.previous.liked);
+        setLikeCount(context.previous.likeCount);
+      }
+      toast(getErrorMessage(err), 'error');
+    },
+    onSuccess: (res) => {
       setLiked(res.liked);
       setLikeCount(res.likeCount);
-    } catch (err) {
-      setError(getErrorMessage(err));
+      queryClient.setQueryData<RecipeDetail>(['recipe', recipe.slug], (previous) =>
+        previous
+          ? { ...previous, viewerHasLiked: res.liked, likeCount: res.likeCount }
+          : previous,
+      );
+    },
+  });
+
+  function toggleLike() {
+    if (status !== 'authenticated') {
+      navigate('/login', {
+        state: { from: `${location.pathname}${location.search}${location.hash}` },
+      });
+      return;
     }
+    likeMutation.mutate(!liked);
   }
 
   return (
+    <>
     <article className="overflow-hidden rounded-card border border-forest/10 bg-card">
       <div className="flex items-center gap-3 p-4">
         <Link to={`/profile/${recipe.author.username}`} aria-label={`${recipe.author.name}'s profile`}>
@@ -100,9 +134,10 @@ function FeedCard({ recipe }: { recipe: RecipeSummary }) {
             type="button"
             aria-label={liked ? 'Unlike recipe' : 'Like recipe'}
             aria-pressed={liked}
-            disabled={status !== 'authenticated'}
-            onClick={() => void toggleLike()}
-            className="flex cursor-pointer items-center gap-1.5 disabled:cursor-not-allowed disabled:opacity-60"
+            aria-busy={likeMutation.isPending}
+            disabled={status === 'loading' || likeMutation.isPending}
+            onClick={toggleLike}
+            className="flex cursor-pointer items-center gap-1.5 disabled:cursor-wait disabled:opacity-60"
           >
             <Heart
               className={`h-5 w-5 ${liked ? 'fill-terracotta text-terracotta' : ''}`}
@@ -117,13 +152,16 @@ function FeedCard({ recipe }: { recipe: RecipeSummary }) {
             <MessageCircle className="h-5 w-5" aria-hidden />
             {recipe.commentCount}
           </Link>
+          <button
+            type="button"
+            aria-label="Share recipe"
+            onClick={() => setShareOpen(true)}
+            className="flex cursor-pointer items-center gap-1.5 text-muted-grey hover:text-ink-deep"
+          >
+            <Share2 className="h-5 w-5" aria-hidden />
+            Share
+          </button>
         </div>
-
-        {error && (
-          <p role="alert" className="mt-2 text-xs text-terracotta">
-            {error}
-          </p>
-        )}
 
         <p className="mt-3 text-sm text-muted-grey">
           <span className="font-semibold text-ink-deep">{likeCount} like{likeCount === 1 ? '' : 's'}</span>
@@ -146,6 +184,15 @@ function FeedCard({ recipe }: { recipe: RecipeSummary }) {
         </Link>
       </div>
     </article>
+    {shareOpen && (
+      <ShareRecipeModal
+        open={shareOpen}
+        title={recipe.title}
+        url={shareUrl}
+        onClose={() => setShareOpen(false)}
+      />
+    )}
+    </>
   );
 }
 

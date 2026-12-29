@@ -34,6 +34,8 @@ export interface RecipeSummary {
   author: RecipeAuthor;
   category: NamedRef;
   cuisine: NamedRef;
+  /** Present on the following feed for signed-in viewers. */
+  viewerHasLiked?: boolean;
 }
 
 export interface RecipeIngredientRow {
