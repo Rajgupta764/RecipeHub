@@ -7,6 +7,7 @@ import { EmptyState } from '../../components/ui/EmptyState';
 import { ReportModal } from '../../components/ui/ReportModal';
 import { Skeleton } from '../../components/ui/Skeleton';
 import { useToast } from '../../components/ui/toastContext';
+import { usePageMeta } from '../../hooks/usePageMeta';
 import { getErrorMessage } from '../../lib/api';
 import {
   DELIVERY_FEE_CENTS,
@@ -16,6 +17,7 @@ import {
   type Dish,
   type PublicDishReview,
 } from '../../lib/marketplace';
+import { truncateText } from '../../lib/seo';
 import { useAuth } from '../auth/authStore';
 import { CheckoutModal } from './CheckoutModal';
 
@@ -72,6 +74,23 @@ function KitchenView({ slug }: { slug: string }) {
       toast('Reply posted');
     },
     onError: (err) => toast(getErrorMessage(err), 'error'),
+  });
+
+  const kitchenForSeo = kitchenQuery.data?.kitchen;
+  usePageMeta({
+    title: kitchenForSeo
+      ? `${kitchenForSeo.name} — Home Cloud Kitchen in ${kitchenForSeo.area} | RecipeHub`
+      : 'Home Cloud Kitchen | RecipeHub',
+    description: kitchenForSeo
+      ? truncateText(
+          kitchenForSeo.tagline ||
+            `Order fresh homemade food from ${kitchenForSeo.name} in ${kitchenForSeo.area}. Browse the menu, read reviews and order on RecipeHub.`,
+        )
+      : 'Browse the menu and order fresh homemade food from a home cloud kitchen on RecipeHub.',
+    path: `/kitchens/${slug}`,
+    image: kitchenForSeo?.imageUrl ?? undefined,
+    imageAlt: kitchenForSeo ? `${kitchenForSeo.name} — RecipeHub` : undefined,
+    noIndex: kitchenQuery.isError || !kitchenForSeo,
   });
 
   if (kitchenQuery.isLoading) {

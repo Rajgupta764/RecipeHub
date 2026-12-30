@@ -1,0 +1,18 @@
+User-agent: *
+Allow: /
+Disallow: /admin
+Disallow: /orders
+Disallow: /addresses
+Disallow: /planner
+Disallow: /my-recipes
+Disallow: /create
+Disallow: /recipes/*/edit
+Disallow: /login
+Disallow: /register
+Disallow: /forgot-password
+Disallow: /reset-password
+Disallow: /verify-email
+Disallow: /confirm-email-change
+Disallow: /api/
+
+Sitemap: https://recipe-hub-bice.vercel.app/sitemap.xml

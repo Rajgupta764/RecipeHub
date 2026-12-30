@@ -1,0 +1,35 @@
+{
+  "name": "RecipeHub — Easy Recipes, Meal Planning & Cloud Kitchens",
+  "short_name": "RecipeHub",
+  "description": "Discover easy recipes, cook with ingredients you already have, plan weekly meals and order from trusted home cloud kitchens.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#fbf9f1",
+  "theme_color": "#153d2b",
+  "icons": [
+    {
+      "src": "/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ]
+}

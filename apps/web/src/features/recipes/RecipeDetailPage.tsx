@@ -26,9 +26,11 @@ import { ShareRecipeModal } from '../../components/ui/ShareRecipeModal';
 import { Skeleton } from '../../components/ui/Skeleton';
 import { SmartImage } from '../../components/ui/SmartImage';
 import { useToast } from '../../components/ui/toastContext';
+import { useJsonLd, usePageMeta } from '../../hooks/usePageMeta';
 import { getErrorMessage } from '../../lib/api';
 import { formatIngredientLine } from '../../lib/quantity';
 import { fetchRecipe, type RecipeDetail } from '../../lib/recipes';
+import { recipeJsonLd, truncateText } from '../../lib/seo';
 import { recipeShareUrl } from '../../lib/sharing';
 import { favoriteRecipe, likeRecipe, unfavoriteRecipe, unlikeRecipe } from '../../lib/social';
 import { AddToPlannerModal } from './AddToPlannerModal';
@@ -136,6 +138,61 @@ export function RecipeDetailPage() {
       toast(result.favorited ? 'Saved to your recipes' : 'Removed from saved recipes');
     },
   });
+
+  const seoPath = slug ? `/recipes/${slug}` : '/recipes';
+  const seoTitle = recipe
+    ? `${recipe.title} Recipe — ${recipe.cuisine.name} | RecipeHub`
+    : 'Recipe | RecipeHub';
+  const seoDescription = recipe
+    ? truncateText(
+        recipe.description ||
+          `Cook ${recipe.title}, a ${recipe.isVeg ? 'vegetarian' : 'homemade'} ${recipe.cuisine.name} recipe from RecipeHub in ${recipe.prepTimeMin + recipe.cookTimeMin} minutes.`,
+      )
+    : 'Find the full ingredients and step-by-step instructions for this recipe on RecipeHub.';
+  usePageMeta({
+    title: seoTitle,
+    description: seoDescription,
+    path: seoPath,
+    image: recipe?.coverImageUrl ?? undefined,
+    imageAlt: recipe ? `${recipe.title} — RecipeHub` : undefined,
+    type: 'article',
+    noIndex: detailQuery.isError || recipe?.visibility === 'PRIVATE',
+  });
+
+  const recipeSchema = recipe
+    ? recipeJsonLd({
+        title: recipe.title,
+        description: recipe.description,
+        slug: recipe.slug,
+        coverImageUrl: recipe.coverImageUrl,
+        authorName: recipe.author.name,
+        authorUsername: recipe.author.username,
+        createdAt: recipe.createdAt,
+        updatedAt: recipe.updatedAt,
+        prepTimeMin: recipe.prepTimeMin,
+        cookTimeMin: recipe.cookTimeMin,
+        servings: recipe.servings,
+        categoryName: recipe.category.name,
+        cuisineName: recipe.cuisine.name,
+        isVeg: recipe.isVeg,
+        ingredients: recipe.ingredients.map((row) => {
+          const line = formatIngredientLine({
+            name: row.name,
+            quantity: row.quantity,
+            unit: row.unit,
+            isStaple: row.isStaple,
+          });
+          const text = `${line.amount} ${line.name}`.replace(/\s+/g, ' ').trim();
+          return row.isOptional ? `${text} (optional)` : text;
+        }),
+        instructions: [...recipe.instructions]
+          .sort((a, b) => a.stepNumber - b.stepNumber)
+          .map((step) => step.text),
+        ratingAvg: recipe.ratingAvg,
+        ratingCount: recipe.ratingCount,
+      })
+    : null;
+  useJsonLd('recipe', recipeSchema);
 
   /** Anonymous visitors get sent to login and returned here afterwards. */
   function guard(action: () => void) {

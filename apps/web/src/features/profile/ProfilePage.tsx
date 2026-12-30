@@ -12,8 +12,10 @@ import { EmptyState } from '../../components/ui/EmptyState';
 import { RecipeCard } from '../../components/ui/RecipeCard';
 import { RecipeCardSkeleton, Skeleton } from '../../components/ui/Skeleton';
 import { TextField } from '../../components/ui/TextField';
+import { usePageMeta } from '../../hooks/usePageMeta';
 import { api, getErrorMessage } from '../../lib/api';
 import { fetchUserRecipes, toCardData } from '../../lib/recipes';
+import { truncateText } from '../../lib/seo';
 import { listFavorites, listUserAttempts } from '../../lib/social';
 
 interface ProfileView {
@@ -226,6 +228,22 @@ export function ProfilePage() {
   });
 
   const profile = profileQuery.data;
+
+  usePageMeta({
+    title: profile
+      ? `${profile.name} (@${profile.username}) | RecipeHub`
+      : 'Cook Profile | RecipeHub',
+    description: profile
+      ? truncateText(
+          profile.bio ||
+            `Explore ${profile.name}'s recipes on RecipeHub — ${profile.recipesCount} shared recipe${profile.recipesCount === 1 ? '' : 's'}, cooking attempts and kitchen favourites.`,
+        )
+      : 'Explore recipes shared by home cooks on RecipeHub.',
+    path: `/profile/${username ?? ''}`,
+    image: profile?.avatarUrl ?? undefined,
+    imageAlt: profile ? `${profile.name} — RecipeHub` : undefined,
+    noIndex: profileQuery.isError || !profile,
+  });
 
   const {
     register,
