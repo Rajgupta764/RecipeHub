@@ -1,6 +1,11 @@
 import axios, { AxiosError } from 'axios';
 
-export const API_URL = import.meta.env.VITE_API_URL ?? 'http://localhost:3000/api/v1';
+// Production builds always call the same-origin /api proxy (see vercel.json)
+// so the refresh cookie is first-party and not blocked by mobile browsers.
+// Local development keeps the configurable absolute API URL.
+export const API_URL = import.meta.env.PROD
+  ? '/api/v1'
+  : (import.meta.env.VITE_API_URL ?? 'http://localhost:3000/api/v1');
 export const API_ORIGIN = API_URL.replace(/\/api\/v1\/?$/, '');
 
 export const api = axios.create({
@@ -9,7 +14,8 @@ export const api = axios.create({
 });
 
 /** Local uploads are stored as `/uploads/...`; resolve them against the API
- *  origin because the web app is served from a different origin in production. */
+ *  origin when it is cross-origin. In production `/api` and `/uploads` are
+ *  proxied same-origin, so relative paths stay relative. */
 export function resolveMediaUrls<T>(value: T): T {
   if (typeof value === 'string') {
     return (value.startsWith('/uploads/') ? `${API_ORIGIN}${value}` : value) as T;

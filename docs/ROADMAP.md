@@ -192,7 +192,7 @@ Docs ──► Scaffold ──► Auth ──► Recipes ──► Search ──
 | 7.4 | Responsive pass at 375px / 768px / 1440px | 🔄 mobile overflow + key-page responsive fixes shipped; final three-breakpoint sweep unverified |
 | 7.4b | **Design QA pass** — run full [DESIGN.md §11 checklist](DESIGN.md): token-only colors, font pairing, 8px spacing, radius band, states, contrast, hover/focus | 🔄 ROUND 2 planner pass done; full checklist sweep open |
 | 7.5 | Global throttler, security review (ownership on every mutation) | ✅ **done** — global 100/min, auth 10/min, refresh 30/min; ownership 403s covered in phase gates |
-| 7.6 | Backend coverage ≥ 60% on services; fix gaps | 🔄 193 unit tests green (151 API + 42 web, latest run); e2e suite last recorded at 144; coverage % not yet measured vs 60% target |
+| 7.6 | Backend coverage ≥ 60% on services; fix gaps | 🔄 200 unit tests green (151 API + 49 web, latest run); e2e suite last recorded at 144; coverage % not yet measured vs 60% target |
 | 7.7 | Deploy: API (Render) + web (Vercel) + managed Postgres; run migrations on deploy | ✅ **done** — web live on Vercel, API on Render with managed Postgres; migrations run before API startup; TECH §10 |
 | 7.8 | Demo rehearsal using FEATURES.md demo script (11 steps) | ⬜ open — acceptance SRS §9 |
 | 7.9 | **AI Kitchen Assistant** (leader feedback, FEATURES C6 / SRS FR-8) | ✅ **done** — `POST /ai/kitchen` (Gemini via `@nestjs/ai` + deterministic fallback), `/ai` page, hero/search/nav entry points |

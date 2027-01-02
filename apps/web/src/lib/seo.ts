@@ -48,7 +48,11 @@ export function absoluteUrl(value: string, origin: string = SITE_URL): string {
 export function shareImageUrl(image?: string | null): string {
   if (!image) return absoluteUrl('/og-image.png');
   if (/^https?:\/\//i.test(image)) return image;
-  if (image.startsWith('/uploads/')) return `${API_ORIGIN}${image}`;
+  if (image.startsWith('/uploads/')) {
+    const origin =
+      API_ORIGIN || (typeof window !== 'undefined' ? window.location.origin : SITE_URL);
+    return absoluteUrl(image, origin);
+  }
   return absoluteUrl(image);
 }
 

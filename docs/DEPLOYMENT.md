@@ -19,7 +19,7 @@ Set these environment variables in Render:
 | `CORS_ORIGIN` | `https://<your-web-domain>` (comma-separated if multiple) |
 | `APP_URL` | `https://<your-web-domain>` (used in email links) |
 | `TRUST_PROXY` | `1` behind Render's proxy |
-| `COOKIE_SAME_SITE` | `none` if web and API are on different sites; otherwise `lax` |
+| `COOKIE_SAME_SITE` | `lax` for the same-origin Vercel proxy (or shared custom domain) |
 | `RESEND_API_KEY` | Resend API key for verification, reset and order emails |
 | `MAIL_FROM` | verified sender, e.g. `RecipeHub <no-reply@yourdomain.com>` |
 | `AI_API_KEY` | Gemini key (optional) |
@@ -34,10 +34,17 @@ Set these environment variables in Render:
 Health check: `GET /api/v1/health`. Swagger is disabled by default in production;
 set `ENABLE_SWAGGER=true` only if you want `/api/docs` public.
 
-Because `apps/web` and the API are on different domains, use
-`COOKIE_SAME_SITE=none`; the cookie is automatically marked `Secure` over HTTPS.
-If both are served from one origin (reverse proxy or shared custom domain), use
-`lax` or `strict` instead.
+Keep `COOKIE_SAME_SITE=lax` (or `strict`) so the refresh cookie is first-party.
+The production web app proxies `/api/*` and `/uploads/*` through Vercel to this
+Render service, so the browser sees one origin. Mobile Safari/ITP and some mobile
+browsers block cross-site cookies, which makes `SameSite=None` log users out
+after a reload. Only use `none` for a separate direct cross-site API integration
+and expect mobile browser restrictions. The cookie remains `HttpOnly` and
+`Secure` in production.
+
+If you use custom domains instead of the proxy, serve the web app and API from
+the same site (for example `app.example.com` and `api.example.com`) and keep
+`COOKIE_SAME_SITE=lax`.
 
 ## 2. Web on Vercel
 
@@ -46,14 +53,18 @@ If both are served from one origin (reverse proxy or shared custom domain), use
   detects the pnpm workspace)
 - Output directory: `dist`
 - Environment variables:
-  - `VITE_API_URL=https://<api-domain>/api/v1`
+  - `VITE_API_URL` is **not required in production** — production builds use the
+    same-origin `/api/v1` proxy defined in `vercel.json`. For local development
+    it can remain `http://localhost:3000/api/v1` (or `/api/v1` with the Vite
+    proxy).
   - `VITE_CONTACT_EMAIL=support@<your-domain>` (shown on Contact/Privacy/Terms)
   - `VITE_PLAUSIBLE_DOMAIN=<your-site-domain>` (optional privacy-friendly analytics;
     leave unset to disable)
   - `VITE_PLAUSIBLE_SCRIPT_URL` (optional, for self-hosted Plausible)
 
-`apps/web/vercel.json` rewrites all paths to `/index.html` so React Router deep
-links work on refresh.
+`apps/web/vercel.json` proxies `/api/:path*` and `/uploads/:path*` to the Render
+API before the catch-all rewrite to `/index.html`. That keeps auth cookies
+first-party while preserving React Router deep links on refresh.
 
 ## 3. Database
 

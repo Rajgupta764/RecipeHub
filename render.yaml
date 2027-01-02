@@ -23,7 +23,7 @@
       - key: TRUST_PROXY
         value: "1"
       - key: COOKIE_SAME_SITE
-        value: none
+        value: lax
       - key: RESEND_API_KEY
         sync: false
       - key: MAIL_FROM

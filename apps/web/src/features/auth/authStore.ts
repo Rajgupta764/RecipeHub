@@ -36,11 +36,12 @@ interface AuthState {
   setUser: (user: AuthUser) => void;
 }
 
-/** Boot refresh retries so a restarting dev server or a throttled request
- *  does not log the user out; only a definitive 401/403 means "no session".
- *  8 attempts ≈ 31s covers a `nest --watch` restart incl. prisma generate. */
-const BOOTSTRAP_MAX_ATTEMPTS = 8;
-const BOOTSTRAP_BACKOFF_MS = [500, 1_000, 2_000, 4_000, 8_000, 8_000, 8_000];
+/** Boot refresh retries so a restarting dev server, a cold Render API, or a
+ *  flaky mobile connection does not log the user out; only a definitive
+ *  401/403 means "no session". Transient failures keep retrying with a capped
+ *  backoff instead of falling back to anonymous. */
+const BOOTSTRAP_BACKOFF_MS = [500, 1_000, 2_000, 4_000, 8_000];
+let bootstrapTask: Promise<void> | null = null;
 
 function isDefinitiveAuthError(err: unknown): boolean {
   if (!axios.isAxiosError(err)) return false;
@@ -64,32 +65,38 @@ export const useAuth = create<AuthState>((set) => {
     user: null,
     status: 'loading',
 
-    bootstrap: async () => {
-      for (let attempt = 0; ; attempt += 1) {
-        const outcome = await refreshSession();
-        if (outcome === 'unauthorized') {
-          goAnonymous();
-          return;
-        }
-        if (outcome === 'ok') {
-          try {
-            const me = await api.get<AuthUser>('/users/me');
-            set({ user: me.data, status: 'authenticated' });
+    bootstrap: () => {
+      if (bootstrapTask) return bootstrapTask;
+      bootstrapTask = (async () => {
+        for (let attempt = 0; ; attempt += 1) {
+          // A login that completed while boot was retrying wins over the boot task.
+          if (useAuth.getState().status === 'authenticated') return;
+          const outcome = await refreshSession();
+          if (outcome === 'unauthorized') {
+            goAnonymous();
             return;
-          } catch (err) {
-            if (isDefinitiveAuthError(err)) {
-              goAnonymous();
-              return;
-            }
-            // Transient /users/me failure — fall through and retry.
           }
+          if (outcome === 'ok') {
+            try {
+              const me = await api.get<AuthUser>('/users/me');
+              set({ user: me.data, status: 'authenticated' });
+              return;
+            } catch (err) {
+              if (isDefinitiveAuthError(err)) {
+                goAnonymous();
+                return;
+              }
+              // Transient /users/me failure — fall through and retry.
+            }
+          }
+          const delay =
+            BOOTSTRAP_BACKOFF_MS[Math.min(attempt, BOOTSTRAP_BACKOFF_MS.length - 1)] ?? 8_000;
+          await sleep(delay);
         }
-        if (attempt >= BOOTSTRAP_MAX_ATTEMPTS - 1) {
-          goAnonymous();
-          return;
-        }
-        await sleep(BOOTSTRAP_BACKOFF_MS[attempt] ?? 8_000);
-      }
+      })().finally(() => {
+        bootstrapTask = null;
+      });
+      return bootstrapTask;
     },
 
     login: async (emailOrUsername, password) => {
