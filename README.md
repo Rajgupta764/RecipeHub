@@ -102,23 +102,22 @@ Final year project/
 └── package.json              # pnpm workspace root
 ```
 
-## Development Roadmap (summary)
+## Project Status
 
-| Phase | Work | Status |
-|---|---|---|
-| 0 | Documentation | ✅ Done |
-| 1 | Monorepo scaffold + Prisma + Docker | ✅ Done (commit `ab1f372`) |
-| 2 | Authentication & profiles | ✅ Done (DoD 16/16) |
-| 3 | Recipe CRUD & image upload | ✅ Done (DoD 36/36) |
-| 4 | Ingredient-based search & matching | ✅ Done (DoD 36/36) |
-| 5 | Social features (like, comment, rating, follow) | ✅ Done (DoD 31/31) |
-| 6 | Meal planner & grocery list | ✅ Done (DoD 39/39) |
-| 7 | Polish, seed data, testing, deploy | 🔄 In progress (seed ✅ — 103 recipes incl. 75 curated Indian dishes, tests ✅, AI Kitchen ✅, deploy ⬜) |
-| 8 | Advanced / AI features (optional) | ⬜ Not started |
-| 9 | Cloud Kitchen Marketplace (leader feedback) | ✅ Done (schema + seed, API incl. addresses + admin moderation/users/stats/reviews/reports, web flow + self-service kitchen onboarding with approval + owner menu management + admin panel + reviews/replies/moderation, docs; gate green 159 unit (136 API + 23 web) + 144 e2e) |
+**Live app:** [recipe-hub-bice.vercel.app](https://recipe-hub-bice.vercel.app/)  
+**API health:** [recipehub-api-tgrp.onrender.com/api/v1/health](https://recipehub-api-tgrp.onrender.com/api/v1/health)
 
-Full plan: **[docs/ROADMAP.md](docs/ROADMAP.md)**
+| Area | Status |
+|---|---|
+| Core platform (auth, recipes, ingredient search, social, planner, grocery) | ✅ Done |
+| AI Kitchen Assistant + 75-dish curated Indian collection | ✅ Done |
+| Cloud Kitchen Marketplace (orders, payments, reviews, admin, moderation) | ✅ Done |
+| SEO, structured data, brand assets, production deploy | ✅ Done |
+| Final polish (coverage target, design/responsive QA, demo rehearsal) | 🔄 In progress |
+| Advanced features (cooking mode, AI recipe generator, Hindi, etc.) | ⬜ Optional / not started |
+
+See **[docs/ROADMAP.md](docs/ROADMAP.md)** for the full phase breakdown, task history, and next steps.
 
 ---
 
-*B.Tech CSE Final Year Project — Solo developer, 8–12 week timeline.*
+*B.Tech CSE Final Year Project.*

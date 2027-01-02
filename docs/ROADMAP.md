@@ -189,11 +189,11 @@ Docs ──► Scaffold ──► Auth ──► Recipes ──► Search ──
 | 7.1 | Full seed script (SCHEMA §9 counts) | ✅ **done** — idempotent (recipe upsert, demo-user upsert, demo ratings pinned `2026-01-01`), root `pnpm seed` |
 | 7.2 | Home feed + empty states + loading skeletons | ✅ **done** — HomePage sections, `Skeleton`s, empty-state copy, testimonials row (D9) |
 | 7.3 | Error handling pass: 401 interceptor, toast notifications, 404 pages | ✅ **done** — NFR-10 (`Toast`, `NotFoundPage`, session-expired flow) |
-| 7.4 | Responsive pass at 375px / 768px / 1440px | 🔄 planner/search/responsive classes live; full three-breakpoint sweep unverified |
+| 7.4 | Responsive pass at 375px / 768px / 1440px | 🔄 mobile overflow + key-page responsive fixes shipped; final three-breakpoint sweep unverified |
 | 7.4b | **Design QA pass** — run full [DESIGN.md §11 checklist](DESIGN.md): token-only colors, font pairing, 8px spacing, radius band, states, contrast, hover/focus | 🔄 ROUND 2 planner pass done; full checklist sweep open |
 | 7.5 | Global throttler, security review (ownership on every mutation) | ✅ **done** — global 100/min, auth 10/min, refresh 30/min; ownership 403s covered in phase gates |
-| 7.6 | Backend coverage ≥ 60% on services; fix gaps | 🔄 159 unit (136 API + 23 web) + 144 e2e green; coverage % not yet measured vs 60% target |
-| 7.7 | Deploy: API (Render) + web (Vercel) + managed Postgres; run migrations on deploy | ⬜ open — TECH §10 |
+| 7.6 | Backend coverage ≥ 60% on services; fix gaps | 🔄 193 unit tests green (151 API + 42 web, latest run); e2e suite last recorded at 144; coverage % not yet measured vs 60% target |
+| 7.7 | Deploy: API (Render) + web (Vercel) + managed Postgres; run migrations on deploy | ✅ **done** — web live on Vercel, API on Render with managed Postgres; migrations run before API startup; TECH §10 |
 | 7.8 | Demo rehearsal using FEATURES.md demo script (11 steps) | ⬜ open — acceptance SRS §9 |
 | 7.9 | **AI Kitchen Assistant** (leader feedback, FEATURES C6 / SRS FR-8) | ✅ **done** — `POST /ai/kitchen` (Gemini via `@nestjs/ai` + deterministic fallback), `/ai` page, hero/search/nav entry points |
 | 7.10 | **Curated Indian collection + quantity/planner fixes** (Dec 2026) | ✅ **done** — 75 Indian dishes (25 breakfast / 25 lunch / 25 dinner) with licensed Wikimedia Commons covers + `docs/IMAGE_CREDITS.md`; 1–12 servings & shared `formatQuantity` helper; slot-category-filtered planner picker + varied 21-dish seeded demo plans + seeded social activity; gate 144 unit + 125 e2e green |
@@ -318,12 +318,13 @@ A phase is "done" when:
 | 5 — Social Features | ✅ complete (DoD 31/31, gate green, Commit 6) |
 | 6 — Meal Planner + Grocery List | ✅ complete (DoD 39/39, gate green, Commit 7) |
 | Post-P6 hardening (Dec 2026) | ✅ refresh reuse-grace + client single-flight, rate-limit tiers, testimonials feed (D9), planner/grocery ROUND 2 redesign, idempotent seed, 95 unit + 92 e2e gate |
-| 7 — Polish, Seed, Test, Deploy | 🔄 in progress — 7.1/7.2/7.3/7.5/7.9/7.10 ✅, 7.4/7.4b/7.6 🔄, 7.7/7.8 ⬜ |
+| 7 — Polish, Seed, Test, Deploy | 🔄 in progress — 7.1/7.2/7.3/7.5/7.7/7.9/7.10 ✅, 7.4/7.4b/7.6 🔄, 7.8 ⬜ |
 | 9 — Cloud Kitchen Marketplace (leader feedback) | ✅ complete — 9.1–9.10 (schema + seed, `kitchens/` + `orders/` + `addresses/` + `admin/` + `reviews/` API, structured addresses + address book, category menus, dish CRUD + upload, self-service kitchen onboarding with admin approval, admin moderation + user management + stats, verified dish reviews/owner replies/auto-flags + reports queue, status timeline, customer/owner/admin web flows, docs, full gate 159 unit + 144 e2e) |
+| Post-9 polish (SEO + reliability) | ✅ complete — SEO metadata, favicon/OG assets, structured data, sitemap/robots, social fixes, mobile responsive fixes; deployed |
 
 **Next up:**
 1. Leader-feedback pushes are complete: Week A AI Kitchen Assistant (7.9 / C6) ✅, Week B Cloud Kitchen Marketplace (9.1–9.10 incl. Zomato-like upgrade, self-service onboarding + approval, admin moderation/users/stats, verified dish reviews/replies/moderation) ✅, and the curated Indian collection + quantity/planner fixes (7.10) ✅.
-2. Still open from Phase 7: coverage measurement (7.6), responsive/DESIGN §11 sweeps (7.4/7.4b), deploy (7.7), demo rehearsal (7.8).
+2. Still open from Phase 7: final responsive/DESIGN §11 QA sweeps (7.4/7.4b), coverage measurement (7.6), demo rehearsal (7.8).
 3. Optional Phase 8 features (H4 cooking mode, H1 AI generator) only if time allows before the viva.
 
 ---
