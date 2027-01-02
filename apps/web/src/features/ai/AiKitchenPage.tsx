@@ -24,9 +24,9 @@ import { toCardData } from '../../lib/recipes';
 import { useAuth } from '../auth/authStore';
 
 const EXAMPLES = [
-  '2 potatoes, 1 onion, some rice',
+  'rice and chicken',
+  '2 potatoes, 1 onion',
   'paneer and peas, under 30 minutes',
-  'leftover rotis, curd, onion — quick dinner',
   'bread, eggs, milk for breakfast',
 ];
 
@@ -121,7 +121,7 @@ export function AiKitchenPage() {
             Tell us what's in your <span className="italic text-accent-green">kitchen</span>
           </>
         }
-        description='One line is enough — "2 potatoes, 1 onion, some rice, 30 minutes" — and we rank what you can cook right now by match, time and rating.'
+        description='List what you have — "rice and chicken" or "2 potatoes, 1 onion" — and we find dishes that use everything you entered.'
         crumbs={[{ label: 'AI Kitchen' }]}
       />
 
@@ -199,12 +199,21 @@ export function AiKitchenPage() {
           </div>
         </form>
 
+        <p className="mt-3 max-w-3xl text-xs leading-relaxed text-muted-grey">
+          Salt, oil, water and basic spices are assumed in your pantry. Every other ingredient you list is required.
+        </p>
+
         {/* Status banners */}
         {assistQuery.data && (
           <div className="mt-6 max-w-3xl space-y-3">
             {!assistQuery.data.aiAssisted && (
               <div className="rounded-card border border-forest/10 bg-sage px-4 py-3 text-sm text-ink-deep">
                 Smart-match mode — instant keyword matching is running (AI parsing is offline).
+              </div>
+            )}
+            {assistQuery.data.matchMode === 'closest' && (
+              <div className="rounded-card border border-forest/10 bg-tint px-4 py-3 text-sm leading-relaxed text-ink-deep">
+                Closest matches — no recipe uses everything you entered yet. These picks use all of it but need a few extras; missing items are listed on each card.
               </div>
             )}
             {assistQuery.data.tip && (
@@ -247,7 +256,9 @@ export function AiKitchenPage() {
           {!showSkeleton && results.length > 0 && (
             <>
               <p className="mb-4 text-sm text-muted-grey">
-                {results.length} pick{results.length === 1 ? '' : 's'} — ranked by match, cooking time and rating
+                {assistQuery.data?.matchMode === 'closest'
+                  ? `${results.length} closest match${results.length === 1 ? '' : 'es'} — ranked by fewest missing ingredients`
+                  : `${results.length} ready-to-cook pick${results.length === 1 ? '' : 's'} — ranked by match, cooking time and rating`}
               </p>
               <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
                 {results.map((result) => (
@@ -260,8 +271,10 @@ export function AiKitchenPage() {
                       }}
                     />
                     <div className="flex items-center justify-between gap-2">
-                      <span className="text-xs text-muted-grey">
-                        {Math.round(result.score * 100)}% fit
+                      <span className="text-xs font-medium text-ink-deep">
+                        {result.match.missing.length === 0
+                          ? 'Ready to cook'
+                          : `Needs ${result.match.missing.length} more`}
                       </span>
                       <Button size="sm" variant="outline" onClick={() => plan(result)}>
                         Add to planner

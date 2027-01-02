@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { isBasicSpice } from '../ai/pantry-policy.js';
 import { weightedScore } from '../common/weighted-score.js';
 import { Prisma } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
@@ -21,12 +22,19 @@ export interface SearchResultItem {
   match: MatchResult;
 }
 
+export interface AssistantSearchInput {
+  ingredients: string[];
+  filters?: SearchFiltersDto;
+}
+
 type CandidateRecipe = Prisma.RecipeGetPayload<{
   include: {
     user: { select: { id: true; name: true; username: true; avatarUrl: true } };
     category: { select: { name: true; slug: true } };
     cuisine: { select: { name: true; slug: true } };
-    ingredients: { include: { ingredient: { select: { name: true } } } };
+    ingredients: {
+      include: { ingredient: { select: { name: true; category: true } } };
+    };
   };
 }>;
 
@@ -105,35 +113,7 @@ export class SearchService {
     const page = clampPage(dto.page);
     const limit = clampLimit(dto.limit);
     const { ids: userIds } = await this.resolver.resolve(dto.ingredients);
-
-    // Candidates composed in one SQL query (FEATURES C3): visibility +
-    // veg/cuisine/category (id or slug) + prep+cook time ceiling.
-    const whereParts: Prisma.Sql[] = [
-      Prisma.sql`r.visibility = 'PUBLIC'`,
-      Prisma.sql`r.deleted_at IS NULL`,
-      ...this.filterFragments(dto.filters),
-    ];
-    const candidateRows = await this.prisma.$queryRaw<{ id: string }[]>(Prisma.sql`
-      SELECT r.id FROM recipes r
-      JOIN categories c ON c.id = r.category_id
-      JOIN cuisines cu ON cu.id = r.cuisine_id
-      WHERE ${Prisma.join(whereParts, ' AND ')}`);
-
-    const recipes =
-      candidateRows.length > 0
-        ? await this.prisma.recipe.findMany({
-            where: { id: { in: candidateRows.map((r) => r.id) } },
-            include: {
-              user: { select: { id: true, name: true, username: true, avatarUrl: true } },
-              category: { select: { name: true, slug: true } },
-              cuisine: { select: { name: true, slug: true } },
-              ingredients: {
-                orderBy: { position: 'asc' },
-                include: { ingredient: { select: { name: true } } },
-              },
-            },
-          })
-        : [];
+    const recipes = await this.loadCandidates(dto.filters);
 
     const allowZero = dto.allowZero === true;
     const scored: Scored[] = [];
@@ -143,11 +123,10 @@ export class SearchService {
           ingredientId: ri.ingredientId,
           name: ri.nameOverride ?? ri.ingredient.name,
           isStaple: ri.isStaple,
+          category: ri.ingredient.category,
         })),
         userIds,
       );
-      // Staples-only recipes cannot be scored → excluded; zero-match dropped
-      // unless the caller explicitly opts in (FEATURES C1).
       if (!match) continue;
       if (match.percent === 0 && !allowZero) continue;
       scored.push({ recipe, match });
@@ -165,6 +144,40 @@ export class SearchService {
       })),
       meta: { page, limit, total, totalPages: Math.ceil(total / limit) },
     };
+  }
+
+  async rankForAssistant(input: AssistantSearchInput): Promise<SearchResultItem[]> {
+    const { ids: userIds, groups } = await this.resolver.resolveGroups(input.ingredients);
+    if (groups.length === 0) return [];
+
+    const recipes = await this.loadCandidates(input.filters);
+    const scored: Scored[] = [];
+    for (const recipe of recipes) {
+      const recipeIngredientIds = new Set(recipe.ingredients.map((ri) => ri.ingredientId));
+      const usesEveryInput = groups.every((group) =>
+        group.ingredientIds.some((id) => recipeIngredientIds.has(id)),
+      );
+      if (!usesEveryInput) continue;
+
+      const match = computeMatch(
+        recipe.ingredients.map((ri) => ({
+          ingredientId: ri.ingredientId,
+          name: ri.nameOverride ?? ri.ingredient.name,
+          isStaple: ri.isStaple,
+          category: ri.ingredient.category,
+        })),
+        userIds,
+        { isAssumed: (ingredient) => isBasicSpice(ingredient.name, ingredient.category) },
+      );
+      if (!match || match.matched === 0) continue;
+      scored.push({ recipe, match });
+    }
+
+    scored.sort(comparators.match);
+    return scored.map(({ recipe, match }) => ({
+      recipe: mapCandidateSummary(recipe),
+      match,
+    }));
   }
 
   // ------------------------------------------------------- text search (C4)
@@ -219,6 +232,35 @@ export class SearchService {
   }
 
   // --------------------------------------------------------------- internals
+  private async loadCandidates(filters?: SearchFiltersDto): Promise<CandidateRecipe[]> {
+    // Candidates composed in one SQL query (FEATURES C3): visibility +
+    // veg/cuisine/category (id or slug) + prep+cook time ceiling.
+    const whereParts: Prisma.Sql[] = [
+      Prisma.sql`r.visibility = 'PUBLIC'`,
+      Prisma.sql`r.deleted_at IS NULL`,
+      ...this.filterFragments(filters),
+    ];
+    const candidateRows = await this.prisma.$queryRaw<{ id: string }[]>(Prisma.sql`
+      SELECT r.id FROM recipes r
+      JOIN categories c ON c.id = r.category_id
+      JOIN cuisines cu ON cu.id = r.cuisine_id
+      WHERE ${Prisma.join(whereParts, ' AND ')}`);
+
+    if (candidateRows.length === 0) return [];
+    return this.prisma.recipe.findMany({
+      where: { id: { in: candidateRows.map((r) => r.id) } },
+      include: {
+        user: { select: { id: true, name: true, username: true, avatarUrl: true } },
+        category: { select: { name: true, slug: true } },
+        cuisine: { select: { name: true, slug: true } },
+        ingredients: {
+          orderBy: { position: 'asc' },
+          include: { ingredient: { select: { name: true, category: true } } },
+        },
+      },
+    });
+  }
+
   private filterFragments(filters?: SearchFiltersDto): Prisma.Sql[] {
     const parts: Prisma.Sql[] = [];
     if (!filters) return parts;

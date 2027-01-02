@@ -274,17 +274,20 @@ Each result card shows: `4/5 ingredients · 80%`, missing chips (`needs: paneer,
 | | |
 |---|---|
 | Endpoint | `POST /api/v1/ai/kitchen` `{ text, maxTimeMin?, veg? }` — public, `@Throttle 10/min` |
-| Returns | `201` → `{ aiAssisted, parsed, results: [{ recipe, match, totalTimeMin, score }], tip? }` |
+| Returns | `201` → `{ aiAssisted, parsed, matchMode: 'complete' \| 'closest', results: [{ recipe, match, totalTimeMin, score }], tip? }` |
 | Page | `/ai` — natural-language textarea + example chips + time/veg filters + results grid |
 
 - **AI path** (`AI_ENABLED` + `AI_API_KEY` set): Gemini (`@nestjs/ai` + `@ai-sdk/google`, default `gemini-2.5-flash`) parses the free-text line into `{ ingredients[], maxTimeMin, veg, note }` and writes a ≤ 45-word chef tip.
 - **Fallback path** (key missing / model error / quota): deterministic keyword parser (quantity/unit/parenthetical extraction, cap 15 items) sets `aiAssisted: false` → UI shows a "smart-match mode" banner; never a 500.
-- **Ranking:** reuses the C1 matcher (`SearchService.byIngredients`, limit 24), then re-scores each candidate — `score = 0.6 × match + 0.25 × time + 0.15 × rating` (time ceiling 60 min; unrated = neutral 0.5) — top 8 returned.
+- **Matching:** every recognised entered ingredient must appear in the recipe; generic `rice` matches either Rice or Basmati Rice. Salt, sugar, oil, water and basic shelf-stable spices are assumed only in this assistant; fresh herbs and aromatics (green chilli, curry leaves, mint, saffron) remain required. All public candidates are ranked (no pre-ranking cap), and zero-match or spices/staple-only recipes are excluded.
+- **Ranking:** complete matches (0 missing) are returned first, sorted by blended score — `score = 0.6 × match + 0.25 × time + 0.15 × rating` (time ceiling 60 min; unrated = neutral 0.5; top 8). When no complete match exists, closest matches that use every entered ingredient are returned with `matchMode: 'closest'`, sorted by fewest missing ingredients then score, top 8.
 - **Caching:** identical requests served from an in-memory cache (10 min TTL, 200 entries).
 - **Add to planner:** every result card → day/slot modal → `PUT /meal-plans/:id/entries` (E2); guests are sent to `/login`.
 
 **Acceptance criteria:**
 - [x] "2 potatoes, 1 onion, some rice" returns ranked recipes with match % + missing list + score
+- [x] Entered ingredients are all required: "rice and chicken" excludes rice-only, chicken-only and egg recipes; basic spices do not count as missing
+- [x] Complete matches are returned with `matchMode: 'complete'`; otherwise closest matches using every entered ingredient are returned with `matchMode: 'closest'` and a UI banner
 - [x] `maxTimeMin` / `veg` filters narrow results; gibberish input → `results: []` (no error)
 - [x] Endpoint works with AI disabled (fallback parser) — page shows "smart-match mode" banner + tip omitted
 - [x] Each result: "Add to planner" → entry appears in `/planner` for the chosen day/slot

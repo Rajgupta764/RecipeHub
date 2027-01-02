@@ -46,7 +46,7 @@ function makeMatch(percent: number, missing: string[] = []): MatchResult {
 describe('KitchenAssistantService.assist (FEATURES C6)', () => {
   let env: Record<string, string>;
   let config: { get: ReturnType<typeof vi.fn> };
-  let search: { byIngredients: ReturnType<typeof vi.fn> };
+  let search: { rankForAssistant: ReturnType<typeof vi.fn> };
   let ai: { generateObject: ReturnType<typeof vi.fn>; generateText: ReturnType<typeof vi.fn> };
   let service: KitchenAssistantService;
 
@@ -66,7 +66,7 @@ describe('KitchenAssistantService.assist (FEATURES C6)', () => {
   beforeEach(() => {
     env = { AI_API_KEY: 'test-key', AI_ENABLED: 'true' };
     config = { get: vi.fn((key: string) => env[key]) };
-    search = { byIngredients: vi.fn() };
+    search = { rankForAssistant: vi.fn() };
     ai = { generateObject: vi.fn(), generateText: vi.fn() };
     service = new KitchenAssistantService(
       config as unknown as ConfigService,
@@ -75,44 +75,67 @@ describe('KitchenAssistantService.assist (FEATURES C6)', () => {
     );
   });
 
-  it('uses the model parse, ranks by blended score and returns the tip', async () => {
+  it('uses the model parse, ranks complete matches by blended score and returns the tip', async () => {
     ai.generateObject.mockResolvedValue({ object: parsedPantry });
     ai.generateText.mockResolvedValue({ text: '  Fast Potato wins — parboil the potatoes first.  ' });
-    search.byIngredients.mockResolvedValue({
-      items: [
-        { recipe: slow, match: makeMatch(100) },
-        { recipe: fast, match: makeMatch(100) },
-      ],
-      meta: { page: 1, limit: 24, total: 2, totalPages: 1 },
-    });
+    search.rankForAssistant.mockResolvedValue([
+      { recipe: slow, match: makeMatch(100) },
+      { recipe: fast, match: makeMatch(100) },
+    ]);
 
     const res = await service.assist({ text: '2 potatoes and 1 onion' });
 
     expect(res.aiAssisted).toBe(true);
     expect(res.parsed).toEqual(parsedPantry);
+    expect(res.matchMode).toBe('complete');
     expect(res.tip).toBe('Fast Potato wins — parboil the potatoes first.');
-    expect(search.byIngredients).toHaveBeenCalledWith(
-      expect.objectContaining({ ingredients: ['potato', 'onion'], limit: 24, allowZero: false }),
-    );
-    // same match %: the faster recipe ranks first with the higher score
+    expect(search.rankForAssistant).toHaveBeenCalledWith({
+      ingredients: ['potato', 'onion'],
+      filters: { maxTotalTime: undefined, veg: undefined },
+    });
     expect(res.results.map((r) => r.recipe.id)).toEqual(['fast', 'slow']);
     expect(res.results[0].totalTimeMin).toBe(15);
     expect(res.results[0].score).toBeGreaterThan(res.results[1].score);
   });
 
+  it('prefers complete matches and drops closest matches when any complete one exists', async () => {
+    search.rankForAssistant.mockResolvedValue([
+      { recipe: fast, match: makeMatch(50, ['onion']) },
+      { recipe: slow, match: makeMatch(100) },
+    ]);
+
+    const res = await service.assist({ text: 'potato' });
+
+    expect(res.matchMode).toBe('complete');
+    expect(res.results.map((r) => r.recipe.id)).toEqual(['slow']);
+  });
+
+  it('returns closest matches ranked by fewest missing ingredients when none are complete', async () => {
+    const close = makeSummary('close', { prepTimeMin: 10, cookTimeMin: 20, ratingAvg: 4, ratingCount: 5 });
+    const far = makeSummary('far', { prepTimeMin: 10, cookTimeMin: 20, ratingAvg: 5, ratingCount: 50 });
+    search.rankForAssistant.mockResolvedValue([
+      { recipe: far, match: makeMatch(50, ['onion', 'tomato']) },
+      { recipe: close, match: makeMatch(50, ['onion']) },
+    ]);
+
+    const res = await service.assist({ text: 'potato' });
+
+    expect(res.matchMode).toBe('closest');
+    expect(res.results.map((r) => r.recipe.id)).toEqual(['close', 'far']);
+    expect(res.results[0].match.missing).toEqual(['onion']);
+  });
+
   it('falls back to the deterministic parser when the model call fails', async () => {
     ai.generateObject.mockRejectedValue(new Error('quota exceeded'));
-    search.byIngredients.mockResolvedValue({
-      items: [{ recipe: fast, match: makeMatch(100) }],
-      meta: { page: 1, limit: 24, total: 1, totalPages: 1 },
-    });
+    search.rankForAssistant.mockResolvedValue([{ recipe: fast, match: makeMatch(100) }]);
 
     const res = await service.assist({ text: '2 potatoes, 1 onion' });
 
     expect(res.aiAssisted).toBe(false);
     expect(res.parsed).toBeNull();
+    expect(res.matchMode).toBe('complete');
     expect(res.tip).toBeUndefined();
-    expect(search.byIngredients).toHaveBeenCalledWith(
+    expect(search.rankForAssistant).toHaveBeenCalledWith(
       expect.objectContaining({ ingredients: ['potatoes', 'onion'] }),
     );
     expect(ai.generateText).not.toHaveBeenCalled();
@@ -121,27 +144,22 @@ describe('KitchenAssistantService.assist (FEATURES C6)', () => {
 
   it('never calls the model when AI is disabled', async () => {
     env.AI_ENABLED = 'false';
-    search.byIngredients.mockResolvedValue({
-      items: [],
-      meta: { page: 1, limit: 24, total: 0, totalPages: 0 },
-    });
+    search.rankForAssistant.mockResolvedValue([]);
 
     const res = await service.assist({ text: 'potato' });
 
     expect(ai.generateObject).not.toHaveBeenCalled();
     expect(ai.generateText).not.toHaveBeenCalled();
     expect(res.aiAssisted).toBe(false);
-    expect(search.byIngredients).toHaveBeenCalledWith(
+    expect(res.matchMode).toBe('complete');
+    expect(search.rankForAssistant).toHaveBeenCalledWith(
       expect.objectContaining({ ingredients: ['potato'] }),
     );
   });
 
   it('never calls the model when no key is configured', async () => {
     env.AI_API_KEY = '';
-    search.byIngredients.mockResolvedValue({
-      items: [],
-      meta: { page: 1, limit: 24, total: 0, totalPages: 0 },
-    });
+    search.rankForAssistant.mockResolvedValue([]);
 
     await service.assist({ text: 'potato' });
 
@@ -151,10 +169,7 @@ describe('KitchenAssistantService.assist (FEATURES C6)', () => {
   it('keeps the results when only the tip call fails', async () => {
     ai.generateObject.mockResolvedValue({ object: parsedPantry });
     ai.generateText.mockRejectedValue(new Error('model exploded'));
-    search.byIngredients.mockResolvedValue({
-      items: [{ recipe: fast, match: makeMatch(100) }],
-      meta: { page: 1, limit: 24, total: 1, totalPages: 1 },
-    });
+    search.rankForAssistant.mockResolvedValue([{ recipe: fast, match: makeMatch(100) }]);
 
     const res = await service.assist({ text: '2 potatoes and 1 onion' });
 
@@ -167,15 +182,11 @@ describe('KitchenAssistantService.assist (FEATURES C6)', () => {
     ai.generateObject.mockResolvedValue({
       object: { ingredients: [], maxTimeMin: null, veg: null, note: null },
     });
-    search.byIngredients.mockResolvedValue({
-      items: [],
-      meta: { page: 1, limit: 24, total: 0, totalPages: 0 },
-    });
+    search.rankForAssistant.mockResolvedValue([]);
 
-    const res = await service.assist({ text: 'paneer, peas' });
+    await service.assist({ text: 'paneer, peas' });
 
-    expect(res.aiAssisted).toBe(true);
-    expect(search.byIngredients).toHaveBeenCalledWith(
+    expect(search.rankForAssistant).toHaveBeenCalledWith(
       expect.objectContaining({ ingredients: ['paneer', 'peas'] }),
     );
   });
@@ -189,14 +200,11 @@ describe('KitchenAssistantService.assist (FEATURES C6)', () => {
         note: null,
       },
     });
-    search.byIngredients.mockResolvedValue({
-      items: [],
-      meta: { page: 1, limit: 24, total: 0, totalPages: 0 },
-    });
+    search.rankForAssistant.mockResolvedValue([]);
 
     await service.assist({ text: 'something quick and vegetarian' });
 
-    expect(search.byIngredients).toHaveBeenCalledWith(
+    expect(search.rankForAssistant).toHaveBeenCalledWith(
       expect.objectContaining({ filters: { maxTotalTime: 30, veg: true } }),
     );
   });
@@ -204,35 +212,34 @@ describe('KitchenAssistantService.assist (FEATURES C6)', () => {
   it('answers without results when nothing parses to an ingredient', async () => {
     const res = await service.assist({ text: '  ' });
 
-    expect(res).toMatchObject({ aiAssisted: false, parsed: null, results: [] });
-    expect(search.byIngredients).not.toHaveBeenCalled();
+    expect(res).toMatchObject({
+      aiAssisted: false,
+      parsed: null,
+      matchMode: 'complete',
+      results: [],
+    });
+    expect(search.rankForAssistant).not.toHaveBeenCalled();
   });
 
   it('caches identical requests for 10 minutes', async () => {
     ai.generateObject.mockResolvedValue({ object: parsedPantry });
-    search.byIngredients.mockResolvedValue({
-      items: [{ recipe: fast, match: makeMatch(100) }],
-      meta: { page: 1, limit: 24, total: 1, totalPages: 1 },
-    });
+    search.rankForAssistant.mockResolvedValue([{ recipe: fast, match: makeMatch(100) }]);
 
     const first: AssistResponse = await service.assist({ text: '2 potatoes' });
     const second: AssistResponse = await service.assist({ text: '  2 POTATOES ' });
 
     expect(second).toBe(first);
-    expect(search.byIngredients).toHaveBeenCalledTimes(1);
+    expect(search.rankForAssistant).toHaveBeenCalledTimes(1);
     expect(ai.generateObject).toHaveBeenCalledTimes(1);
   });
 
   it('separates requests that differ in filters', async () => {
     ai.generateObject.mockResolvedValue({ object: parsedPantry });
-    search.byIngredients.mockResolvedValue({
-      items: [],
-      meta: { page: 1, limit: 24, total: 0, totalPages: 0 },
-    });
+    search.rankForAssistant.mockResolvedValue([]);
 
     await service.assist({ text: 'potato' });
     await service.assist({ text: 'potato', veg: true });
 
-    expect(search.byIngredients).toHaveBeenCalledTimes(2);
+    expect(search.rankForAssistant).toHaveBeenCalledTimes(2);
   });
 });

@@ -107,6 +107,7 @@ describe('AI Kitchen Assistant (e2e)', () => {
 
     expect(res.body.aiAssisted).toBe(false);
     expect(res.body.parsed).toBeNull();
+    expect(res.body.matchMode).toBe('complete');
     expect(res.body.tip).toBeUndefined();
     expect(Array.isArray(res.body.results)).toBe(true);
 
@@ -115,6 +116,7 @@ describe('AI Kitchen Assistant (e2e)', () => {
     );
     expect(fixture).toBeDefined();
     expect(fixture.match.percent).toBe(100);
+    expect(fixture.match.missing).toEqual([]);
     expect(fixture.totalTimeMin).toBe(20);
     expect(typeof fixture.score).toBe('number');
     expect(fixture.score).toBeGreaterThan(0);
@@ -147,7 +149,12 @@ describe('AI Kitchen Assistant (e2e)', () => {
       .send({ text: 'qwertyuiopasdfgh' })
       .expect(201);
 
-    expect(res.body).toMatchObject({ aiAssisted: false, parsed: null, results: [] });
+    expect(res.body).toMatchObject({
+      aiAssisted: false,
+      parsed: null,
+      matchMode: 'complete',
+      results: [],
+    });
   });
 
   it('rejects a missing or empty text with 422', async () => {

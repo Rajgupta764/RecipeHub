@@ -81,4 +81,59 @@ describe('IngredientResolverService (ROADMAP 4.2)', () => {
     const { ids } = await service.resolve(['ing_potato', 'potato', 'Potato']);
     expect(ids).toEqual(new Set(['ing_potato']));
   });
+
+  describe('resolveGroups', () => {
+    beforeEach(() => {
+      prisma.ingredient.findUnique.mockImplementation(({ where }: { where: Record<string, unknown> }) =>
+        Promise.resolve(
+          where.normalizedName === 'rice'
+            ? { id: 'ing_rice', name: 'Rice' }
+            : where.normalizedName === 'basmati rice'
+              ? { id: 'ing_basmati', name: 'Basmati Rice' }
+              : null,
+        ),
+      );
+    });
+
+    it('expands rice into both Rice and Basmati Rice', async () => {
+      const { ids, groups } = await service.resolveGroups(['rice']);
+
+      expect(ids).toEqual(new Set(['ing_rice', 'ing_basmati']));
+      expect(groups).toEqual([
+        {
+          input: 'rice',
+          ingredientIds: ['ing_rice', 'ing_basmati'],
+          names: ['Rice', 'Basmati Rice'],
+        },
+      ]);
+    });
+
+    it('expands basmati rice back to Rice as well', async () => {
+      const { groups } = await service.resolveGroups(['basmati rice']);
+
+      expect(groups[0].ingredientIds).toEqual(['ing_basmati', 'ing_rice']);
+    });
+
+    it('deduplicates equivalent variant groups', async () => {
+      const { groups } = await service.resolveGroups(['rice', 'basmati rice']);
+
+      expect(groups).toHaveLength(1);
+    });
+
+    it('skips a missing variant and keeps unresolvable inputs out', async () => {
+      prisma.ingredient.findUnique.mockImplementation(({ where }: { where: Record<string, unknown> }) =>
+        Promise.resolve(
+          where.normalizedName === 'rice'
+            ? { id: 'ing_rice', name: 'Rice' }
+            : null,
+        ),
+      );
+
+      const { groups } = await service.resolveGroups(['rice', 'xyzzy-unknown']);
+
+      expect(groups).toEqual([
+        { input: 'rice', ingredientIds: ['ing_rice'], names: ['Rice'] },
+      ]);
+    });
+  });
 });

@@ -3,6 +3,11 @@ export interface RecipeIngredientLite {
   ingredientId: string;
   name: string;
   isStaple: boolean;
+  category?: string | null;
+}
+
+export interface MatchOptions {
+  isAssumed?: (ingredient: RecipeIngredientLite) => boolean;
 }
 
 export interface MatchResult {
@@ -24,8 +29,11 @@ export interface MatchResult {
 export function computeMatch(
   ingredients: readonly RecipeIngredientLite[],
   userIngredientIds: ReadonlySet<string>,
+  options: MatchOptions = {},
 ): MatchResult | null {
-  const required = ingredients.filter((i) => !i.isStaple);
+  const required = ingredients.filter(
+    (i) => !i.isStaple && !(options.isAssumed?.(i) ?? false),
+  );
   if (required.length === 0) return null;
 
   const matchedRows = required.filter((i) => userIngredientIds.has(i.ingredientId));

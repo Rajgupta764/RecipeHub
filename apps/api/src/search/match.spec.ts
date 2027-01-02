@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { isBasicSpice } from '../ai/pantry-policy.js';
 import { computeMatch, type RecipeIngredientLite } from './match.js';
 
 function ing(ingredientId: string, name: string, isStaple = false): RecipeIngredientLite {
@@ -78,5 +79,41 @@ describe('computeMatch (FEATURES C1)', () => {
   it('deduplicates nothing on its own — duplicate ids in the user set are fine', () => {
     const result = computeMatch([potato, potato], new Set(['ing_potato']));
     expect(result).toMatchObject({ matched: 2, total: 2, percent: 100 });
+  });
+
+  it('excludes assumed ingredients from the denominator and missing list', () => {
+    const cumin: RecipeIngredientLite = {
+      ingredientId: 'ing_cumin',
+      name: 'Cumin',
+      isStaple: false,
+      category: 'Spice',
+    };
+    const result = computeMatch(
+      [potato, cumin, onion],
+      new Set(['ing_potato']),
+      { isAssumed: (i) => isBasicSpice(i.name, i.category) },
+    );
+    expect(result).toEqual({
+      matched: 1,
+      total: 2,
+      percent: 50,
+      missing: ['Onion'],
+      matchedNames: ['Potato'],
+    });
+  });
+
+  it('cannot score a recipe made only of staples and assumed spices', () => {
+    const cumin: RecipeIngredientLite = {
+      ingredientId: 'ing_cumin',
+      name: 'Cumin',
+      isStaple: false,
+      category: 'Spice',
+    };
+    const result = computeMatch(
+      [salt, cumin],
+      new Set(['ing_salt', 'ing_cumin']),
+      { isAssumed: (i) => isBasicSpice(i.name, i.category) },
+    );
+    expect(result).toBeNull();
   });
 });

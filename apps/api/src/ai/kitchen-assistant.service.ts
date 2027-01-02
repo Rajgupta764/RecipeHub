@@ -47,6 +47,8 @@ type ParsedPantry = z.infer<typeof PantrySchema>;
 
 // ---------------------------------------------------------------- responses
 
+export type KitchenMatchMode = 'complete' | 'closest';
+
 export interface AssistResultItem {
   recipe: RecipeSummary;
   match: MatchResult;
@@ -60,7 +62,9 @@ export interface AssistResponse {
   aiAssisted: boolean;
   /** Model's structured reading of the note, or null on the fallback path. */
   parsed: ParsedPantry | null;
-  /** Blended-scored picks, best first (max 8). */
+  /** Complete matches when available, otherwise closest matches using every input. */
+  matchMode: KitchenMatchMode;
+  /** Best picks first (max 8). */
   results: AssistResultItem[];
   /** One short "why this + time-saving tip" from the model, when available. */
   tip?: string;
@@ -81,10 +85,9 @@ const TIP_INSTRUCTIONS = `You are RecipeHub's kitchen assistant. You get a cook'
 Reply with exactly 1-2 sentences, at most 45 words, plain text, no markdown, no preamble:
 - why the FIRST pick fits this pantry best (fewest missing ingredients, or the fastest), and
 - one concrete time-saving cooking tip for cooking it.
-If the first pick needs an ingredient the cook is missing, name the single most important one to buy.`;
+If the first pick is a closest match that needs missing ingredients, name the single most important one to buy.`;
 
 const TOP_RESULTS = 8;
-const CANDIDATE_LIMIT = 24;
 const TIP_TOP_PICKS = 3;
 const CACHE_TTL_MS = 10 * 60_000;
 const CACHE_MAX_ENTRIES = 200;
@@ -124,17 +127,21 @@ export class KitchenAssistantService {
       maxTotalTime: dto.maxTimeMin ?? parsed?.maxTimeMin ?? undefined,
       veg: dto.veg ?? parsed?.veg ?? undefined,
     };
-    const results = names.length > 0 ? await this.rank(names, filters) : [];
+    const ranked =
+      names.length > 0
+        ? await this.rank(names, filters)
+        : { mode: 'complete' as const, results: [] };
 
     let tip: string | undefined;
-    if (parsed && results.length > 0) {
-      tip = await this.explain(dto.text, parsed, results);
+    if (parsed && ranked.results.length > 0) {
+      tip = await this.explain(dto.text, parsed, ranked.results);
     }
 
     const response: AssistResponse = {
       aiAssisted: parsed !== null,
       parsed,
-      results,
+      matchMode: ranked.mode,
+      results: ranked.results,
       ...(tip ? { tip } : {}),
     };
     this.cacheSet(cacheKey, response);
@@ -199,38 +206,48 @@ export class KitchenAssistantService {
   private async rank(
     names: string[],
     filters: { maxTotalTime?: number; veg?: boolean },
-  ): Promise<AssistResultItem[]> {
-    const page = await this.search.byIngredients({
-      ingredients: names,
-      filters,
-      sort: 'match',
-      page: 1,
-      limit: CANDIDATE_LIMIT,
-      allowZero: false,
+  ): Promise<{ mode: KitchenMatchMode; results: AssistResultItem[] }> {
+    const candidates = await this.search.rankForAssistant({ ingredients: names, filters });
+    const scored: AssistResultItem[] = candidates.map(({ recipe, match }) => {
+      const totalTimeMin = recipe.prepTimeMin + recipe.cookTimeMin;
+      return {
+        recipe,
+        match,
+        totalTimeMin,
+        score: scorePantry({
+          matchPercent: match.percent,
+          totalMin: totalTimeMin,
+          ratingAvg: recipe.ratingAvg,
+          ratingCount: recipe.ratingCount,
+        }),
+      };
     });
 
-    return page.items
-      .map(({ recipe, match }) => {
-        const totalTimeMin = recipe.prepTimeMin + recipe.cookTimeMin;
-        return {
-          recipe,
-          match,
-          totalTimeMin,
-          score: scorePantry({
-            matchPercent: match.percent,
-            totalMin: totalTimeMin,
-            ratingAvg: recipe.ratingAvg,
-            ratingCount: recipe.ratingCount,
-          }),
-        };
-      })
+    const byScore = (a: AssistResultItem, b: AssistResultItem) =>
+      b.score - a.score ||
+      b.match.percent - a.match.percent ||
+      b.recipe.ratingAvg - a.recipe.ratingAvg;
+
+    const complete = scored
+      .filter((item) => item.match.missing.length === 0)
+      .sort(byScore);
+    if (complete.length > 0) {
+      return { mode: 'complete', results: complete.slice(0, TOP_RESULTS) };
+    }
+
+    const closest = scored
+      .filter((item) => item.match.missing.length > 0)
       .sort(
         (a, b) =>
-          b.score - a.score ||
-          b.match.percent - a.match.percent ||
-          b.recipe.ratingAvg - a.recipe.ratingAvg,
+          a.match.missing.length - b.match.missing.length ||
+          byScore(a, b),
       )
       .slice(0, TOP_RESULTS);
+
+    return {
+      mode: closest.length > 0 ? 'closest' : 'complete',
+      results: closest,
+    };
   }
 
   // -------------------------------------------------------------- helpers

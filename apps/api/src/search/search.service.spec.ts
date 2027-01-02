@@ -37,8 +37,19 @@ function makeCandidate(
   };
 }
 
-function ingredientRow(ingredientId: string, name: string, isStaple = false) {
-  return { ingredientId, nameOverride: null, isStaple, position: 0, ingredient: { name } };
+function ingredientRow(
+  ingredientId: string,
+  name: string,
+  isStaple = false,
+  category?: string | null,
+) {
+  return {
+    ingredientId,
+    nameOverride: null,
+    isStaple,
+    position: 0,
+    ingredient: { name, category },
+  };
 }
 
 describe('SearchService.byIngredients (FEATURES C1–C3)', () => {
@@ -47,7 +58,10 @@ describe('SearchService.byIngredients (FEATURES C1–C3)', () => {
     $queryRaw: ReturnType<typeof vi.fn>;
     recipe: { findMany: ReturnType<typeof vi.fn> };
   };
-  let resolver: { resolve: ReturnType<typeof vi.fn> };
+  let resolver: {
+    resolve: ReturnType<typeof vi.fn>;
+    resolveGroups: ReturnType<typeof vi.fn>;
+  };
   let userInputs: string[];
 
   const baseDto: SearchIngredientsDto = { ingredients: ['potato'] };
@@ -61,6 +75,7 @@ describe('SearchService.byIngredients (FEATURES C1–C3)', () => {
       resolve: vi.fn().mockImplementation(() =>
         Promise.resolve({ ids: new Set(userInputs), resolved: [] }),
       ),
+      resolveGroups: vi.fn(),
     };
     service = new SearchService(
       prisma as unknown as PrismaService,
@@ -174,5 +189,153 @@ describe('SearchService.byIngredients (FEATURES C1–C3)', () => {
     expect(result.items).toEqual([]);
     expect(result.meta.total).toBe(0);
     expect(prisma.recipe.findMany).not.toHaveBeenCalled();
+  });
+});
+
+describe('SearchService.rankForAssistant', () => {
+  let service: SearchService;
+  let prisma: {
+    $queryRaw: ReturnType<typeof vi.fn>;
+    recipe: { findMany: ReturnType<typeof vi.fn> };
+  };
+  let resolver: {
+    resolve: ReturnType<typeof vi.fn>;
+    resolveGroups: ReturnType<typeof vi.fn>;
+  };
+
+  const groups = [
+    {
+      input: 'rice',
+      ingredientIds: ['ing_rice', 'ing_basmati'],
+      names: ['Rice', 'Basmati Rice'],
+    },
+    {
+      input: 'chicken',
+      ingredientIds: ['ing_chicken'],
+      names: ['Chicken'],
+    },
+  ];
+
+  beforeEach(() => {
+    prisma = {
+      $queryRaw: vi.fn().mockResolvedValue([{ id: 'biryani' }, { id: 'pulao' }]),
+      recipe: { findMany: vi.fn() },
+    };
+    resolver = {
+      resolve: vi.fn(),
+      resolveGroups: vi.fn().mockResolvedValue({
+        ids: new Set(['ing_rice', 'ing_basmati', 'ing_chicken']),
+        groups,
+      }),
+    };
+    service = new SearchService(
+      prisma as unknown as PrismaService,
+      resolver as unknown as IngredientResolverService,
+    );
+  });
+
+  it('returns only recipes using every entered ingredient, with assumed spices ignored', async () => {
+    const biryani = makeCandidate('biryani', {
+      ingredients: [
+        ingredientRow('ing_basmati', 'Basmati Rice'),
+        ingredientRow('ing_chicken', 'Chicken'),
+        ingredientRow('ing_yogurt', 'Yogurt'),
+        ingredientRow('ing_cumin', 'Cumin', false, 'Spice'),
+        ingredientRow('ing_salt', 'Salt', true, 'Spice'),
+      ],
+    });
+    const pulao = makeCandidate('pulao', {
+      ingredients: [
+        ingredientRow('ing_rice', 'Rice'),
+        ingredientRow('ing_cumin', 'Cumin', false, 'Spice'),
+      ],
+    });
+    const omelette = makeCandidate('omelette', {
+      ingredients: [ingredientRow('ing_egg', 'Egg')],
+    });
+    prisma.recipe.findMany.mockResolvedValue([biryani, pulao, omelette]);
+
+    const results = await service.rankForAssistant({
+      ingredients: ['rice', 'chicken'],
+    });
+
+    expect(results.map((r) => r.recipe.id)).toEqual(['biryani']);
+    expect(results[0].match).toMatchObject({
+      matched: 2,
+      total: 3,
+      percent: 67,
+      missing: ['Yogurt'],
+    });
+    expect(prisma.recipe.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        include: expect.objectContaining({
+          ingredients: expect.objectContaining({
+            include: { ingredient: { select: { name: true, category: true } } },
+          }),
+        }),
+      }),
+    );
+  });
+
+  it('keeps closest recipes that use every input and does not cap the list', async () => {
+    const recipes = Array.from({ length: 30 }, (_, i) =>
+      makeCandidate(`r${i}`, {
+        ingredients: [
+          ingredientRow('ing_rice', 'Rice'),
+          ingredientRow('ing_chicken', 'Chicken'),
+          ...Array.from({ length: 6 }, (_, j) =>
+            ingredientRow(`ing_extra_${i}_${j}`, `Extra ${i} ${j}`),
+          ),
+        ],
+      }),
+    );
+    prisma.recipe.findMany.mockResolvedValue(recipes);
+
+    const results = await service.rankForAssistant({
+      ingredients: ['rice', 'chicken'],
+    });
+
+    expect(results).toHaveLength(30);
+    expect(results[0].match.missing).toHaveLength(6);
+  });
+
+  it('excludes recipes whose only matched ingredients are assumed or staples', async () => {
+    resolver.resolveGroups.mockResolvedValue({
+      ids: new Set(['ing_cumin']),
+      groups: [{ input: 'cumin', ingredientIds: ['ing_cumin'], names: ['Cumin'] }],
+    });
+    prisma.recipe.findMany.mockResolvedValue([
+      makeCandidate('spiced', {
+        ingredients: [
+          ingredientRow('ing_cumin', 'Cumin', false, 'Spice'),
+          ingredientRow('ing_salt', 'Salt', true, 'Spice'),
+        ],
+      }),
+    ]);
+
+    const results = await service.rankForAssistant({ ingredients: ['cumin'] });
+
+    expect(results).toEqual([]);
+  });
+
+  it('returns nothing without querying when no input resolves', async () => {
+    resolver.resolveGroups.mockResolvedValue({ ids: new Set(), groups: [] });
+
+    const results = await service.rankForAssistant({ ingredients: ['xyzzy'] });
+
+    expect(results).toEqual([]);
+    expect(prisma.$queryRaw).not.toHaveBeenCalled();
+    expect(prisma.recipe.findMany).not.toHaveBeenCalled();
+  });
+
+  it('passes assistant filters to candidate loading', async () => {
+    prisma.recipe.findMany.mockResolvedValue([]);
+
+    await service.rankForAssistant({
+      ingredients: ['rice', 'chicken'],
+      filters: { maxTotalTime: 30, veg: true },
+    });
+
+    expect(prisma.$queryRaw).toHaveBeenCalledTimes(1);
   });
 });

@@ -16,9 +16,12 @@ export interface ParsedPantry {
   note: string | null;
 }
 
+export type KitchenMatchMode = 'complete' | 'closest';
+
 export interface KitchenAssistResponse {
   aiAssisted: boolean;
   parsed: ParsedPantry | null;
+  matchMode: KitchenMatchMode;
   results: KitchenResult[];
   tip?: string;
 }
